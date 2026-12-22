@@ -61,7 +61,7 @@ services:
       # transaction on every interval, and at 30s that alone is ~2,900 transactions a day, which
       # trips Backblaze's transaction cap and takes the archive down with it. The mount point is
       # what the app actually needs, and /proc/mounts answers without touching the network.
-      test: ["CMD-SHELL", "grep -q ' /data ' /proc/mounts"]
+      test: ["CMD-SHELL", "grep -q ' /data fuse.rclone ' /proc/mounts"]
       interval: 60s
       timeout: 10s
       retries: 3

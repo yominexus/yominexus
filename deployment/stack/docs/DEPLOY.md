@@ -599,7 +599,7 @@ you remove it.
   `ARCHIVE_*` environment variables onto those keys. If a future server version ships a
   reference config without those keys, the mapping is a no-op and the values must be set
   through the WebUI instead.
-- The rclone sidecar healthcheck checks the mount itself (`grep ' /data ' /proc/mounts`), not the
+- The rclone sidecar healthcheck checks the mount itself (`grep ' /data fuse.rclone ' /proc/mounts`), not the
   remote: a remote probe would spend a Backblaze Class C transaction on every interval and trip the
   account's transaction cap. Suwayomi therefore waits only for the sidecar to be *started*
   (`condition: service_started`), so a remote-side problem does not stop the app from starting.
