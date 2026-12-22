@@ -608,4 +608,4 @@ you remove it.
   required: the archival dashboard only exists in the WebUI bundled into this image, and
   any other combination lets the server replace it with an upstream release.
 - The published image name is `ghcr.io/yominexus/yominexus` (`:stable` for stable releases,
-  `:dev` for previews). While the package is private, the host needs a GHCR login with read access.
+  `:dev` for previews). The package is public, so the host pulls it without a login.
