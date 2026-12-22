@@ -149,6 +149,8 @@ sourceSets {
     }
 }
 
+val bundledWebUI = providers.gradleProperty("bundledWebUI").map { rootProject.file(it) }
+
 buildConfig {
     className("BuildConfig")
     packageName("suwayomi.tachidesk.server.generated")
@@ -163,7 +165,7 @@ buildConfig {
     buildConfigField("String", "BUILD_TYPE", quoteWrap(if (System.getenv("ProductBuildType") == "Stable") "Stable" else "Preview"))
     buildConfigField("long", "BUILD_TIME", Instant.now().epochSecond.toString())
 
-    buildConfigField("String", "WEBUI_TAG", quoteWrap(webUIRevisionTag))
+    buildConfigField("String", "WEBUI_TAG", quoteWrap(if (bundledWebUI.isPresent) getTachideskRevision() else webUIRevisionTag))
 
     buildConfigField("String", "GITHUB", quoteWrap("https://github.com/IMXEren/Suwayomi-Server"))
     buildConfigField("String", "DISCORD", quoteWrap("https://discord.gg/DDZdqZWaHA"))
@@ -186,6 +188,7 @@ tasks {
             )
         }
         archiveBaseName.set(rootProject.name)
+        project.providers.gradleProperty("archiveFileName").orNull?.let { archiveFileName.set(it) }
         archiveVersion.set(getTachideskVersion())
         archiveClassifier.set("")
         destinationDirectory.set(File("$rootDir/server/build"))
@@ -245,6 +248,12 @@ tasks {
     named<Copy>("processResources") {
         duplicatesStrategy = DuplicatesStrategy.INCLUDE
         mustRunAfter("downloadWebUI")
+        from(bundledWebUI)
+        filesMatching("WebUI.zip") {
+            if (bundledWebUI.isPresent && file != bundledWebUI.get()) {
+                exclude()
+            }
+        }
     }
 
     register<Download>("downloadWebUI") {

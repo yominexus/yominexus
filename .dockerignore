@@ -1,0 +1,14 @@
+**
+!build/
+build/*
+!build/YomiNexus.jar
+!deployment/
+deployment/*
+!deployment/docker/
+deployment/docker/*
+!deployment/docker/Dockerfile
+!deployment/docker/scripts/
+deployment/docker/scripts/*
+!deployment/docker/scripts/create_server_conf.sh
+!deployment/docker/scripts/kcef_download.sh
+!deployment/docker/scripts/startup_script.sh

@@ -1,0 +1,35 @@
+name: Build
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  bundled-app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: webui/package.json
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: webui/.nvmrc
+          cache: pnpm
+          cache-dependency-path: webui/pnpm-lock.yaml
+      - uses: gradle/actions/setup-gradle@v5
+      - run: cp engines/suwayomi/.github/runner-files/ci-gradle.properties ~/.gradle/gradle.properties
+      - run: bash scripts/build.sh --stacktrace
+      - run: python3 tests/smoke.py
+      - run: docker compose -f deployment/compose/compose.yaml config --quiet

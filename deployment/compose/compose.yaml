@@ -1,0 +1,16 @@
+services:
+  yominexus:
+    image: yominexus:local
+    build:
+      context: ../..
+      dockerfile: deployment/docker/Dockerfile
+    environment:
+      WEB_UI_FLAVOR: Custom
+      WEB_UI_UPDATE_INTERVAL: "0"
+    ports:
+      - "127.0.0.1:4567:4567"
+    volumes:
+      - app-data:/home/suwayomi/.local/share/Tachidesk
+
+volumes:
+  app-data:
