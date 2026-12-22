@@ -38,11 +38,16 @@
       {
         "assets": [
           {
-            "path": "build/YomiNexus.jar"
+            "path": "build/YomiNexus.jar",
+            "name": "YomiNexus-${nextRelease.gitTag}.jar"
+          },
+          {
+            "path": "build/WebUI.zip",
+            "name": "YomiNexus-WebUI-${nextRelease.gitTag}.zip"
           }
         ],
-        "successComment": false,
-        "failComment": false
+        "successCommentCondition": false,
+        "failCommentCondition": false
       }
     ],
     [
