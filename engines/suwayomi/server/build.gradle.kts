@@ -161,13 +161,14 @@ buildConfig {
 
     buildConfigField("String", "NAME", quoteWrap(rootProject.name))
     buildConfigField("String", "VERSION", quoteWrap(getTachideskVersion()))
+    buildConfigField("String", "RELEASE_VERSION", quoteWrap(providers.gradleProperty("releaseVersion").getOrElse("")))
     buildConfigField("String", "REVISION", quoteWrap(getTachideskRevision()))
     buildConfigField("String", "BUILD_TYPE", quoteWrap(if (System.getenv("ProductBuildType") == "Stable") "Stable" else "Preview"))
     buildConfigField("long", "BUILD_TIME", Instant.now().epochSecond.toString())
 
     buildConfigField("String", "WEBUI_TAG", quoteWrap(if (bundledWebUI.isPresent) getTachideskRevision() else webUIRevisionTag))
 
-    buildConfigField("String", "GITHUB", quoteWrap("https://github.com/IMXEren/Suwayomi-Server"))
+    buildConfigField("String", "GITHUB", quoteWrap("https://github.com/yominexus/yominexus"))
     buildConfigField("String", "DISCORD", quoteWrap("https://discord.gg/DDZdqZWaHA"))
     buildConfigField("String", "JCEF_VERSION", quoteWrap(libs.versions.jcef.get()))
     buildConfigField("String", "JCEF_JBR_RELEASE", quoteWrap(webviewJbrRelease))
@@ -188,7 +189,10 @@ tasks {
             )
         }
         archiveBaseName.set(rootProject.name)
-        project.providers.gradleProperty("archiveFileName").orNull?.let { archiveFileName.set(it) }
+        project.providers
+            .gradleProperty("archiveFileName")
+            .orNull
+            ?.let { archiveFileName.set(it) }
         archiveVersion.set(getTachideskVersion())
         archiveClassifier.set("")
         destinationDirectory.set(File("$rootDir/server/build"))
@@ -248,7 +252,7 @@ tasks {
     named<Copy>("processResources") {
         duplicatesStrategy = DuplicatesStrategy.INCLUDE
         mustRunAfter("downloadWebUI")
-        from(bundledWebUI)
+        from(bundledWebUI.map { listOf(it) }.orElse(emptyList()))
         filesMatching("WebUI.zip") {
             if (bundledWebUI.isPresent && file != bundledWebUI.get()) {
                 exclude()

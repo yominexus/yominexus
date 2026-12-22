@@ -23,6 +23,8 @@ export type AboutServerPayload = {
     instanceId: Scalars['String']['output'];
     name: Scalars['String']['output'];
     platformInfo: PlatformInfo;
+    /** The YomiNexus release this server was built for, null for local builds */
+    releaseVersion?: Maybe<Scalars['String']['output']>;
     /** @deprecated The version includes the revision as the patch number */
     revision: Scalars['String']['output'];
     version: Scalars['String']['output'];

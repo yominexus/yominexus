@@ -16,7 +16,7 @@ import Button from '@mui/material/Button';
 import { useLingui } from '@lingui/react/macro';
 import { defaultPromiseErrorHandler } from '@/lib/DefaultPromiseErrorHandler.ts';
 import type { WebUiUpdateStatus } from '@/lib/graphql/generated/graphql-base.types.ts';
-import { UpdateState, WebUiChannel } from '@/lib/graphql/generated/graphql-base.types.ts';
+import { UpdateState } from '@/lib/graphql/generated/graphql-base.types.ts';
 import { useLocalStorage } from '@/base/hooks/useStorage.tsx';
 import { requestManager } from '@/lib/requests/RequestManager.ts';
 import { VersionUpdateInfoDialog } from '@/features/app-updates/components/VersionUpdateInfoDialog.tsx';
@@ -65,10 +65,7 @@ export const WebUIUpdateChecker = () => {
         webUIUpdateData?.checkForWebUIUpdate.tag,
     );
 
-    const changelogUrl =
-        updateStatus.info?.channel === WebUiChannel.Stable
-            ? 'https://github.com/IMXEren/Suwayomi-WebUI/releases'
-            : 'https://github.com/IMXEren/Suwayomi-WebUI/blob/dev/RELEASES.md';
+    const changelogUrl = 'https://github.com/yominexus/yominexus/releases';
 
     const newVersion = aboutWebUI?.tag;
     // A stored version round-trips through JSON, so an all-numeric tag comes back as a number

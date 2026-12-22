@@ -7,6 +7,7 @@ export type AboutServerPayloadKeySpecifier = (
     | 'instanceId'
     | 'name'
     | 'platformInfo'
+    | 'releaseVersion'
     | 'revision'
     | 'version'
     | AboutServerPayloadKeySpecifier
@@ -19,6 +20,7 @@ export type AboutServerPayloadFieldPolicy = {
     instanceId?: FieldPolicy<any> | FieldReadFunction<any>;
     name?: FieldPolicy<any> | FieldReadFunction<any>;
     platformInfo?: FieldPolicy<any> | FieldReadFunction<any>;
+    releaseVersion?: FieldPolicy<any> | FieldReadFunction<any>;
     revision?: FieldPolicy<any> | FieldReadFunction<any>;
     version?: FieldPolicy<any> | FieldReadFunction<any>;
 };

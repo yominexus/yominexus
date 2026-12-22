@@ -5711,6 +5711,7 @@ export type GetAboutQuery = {
         __typename: 'AboutServerPayload';
         buildTime: string;
         buildType: string;
+        releaseVersion: string | null;
         discord: string;
         github: string;
         name: string;

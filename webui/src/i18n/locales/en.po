@@ -1527,6 +1527,7 @@ msgstr "Check the newest revisions"
 #: src/features/archive/components/MangaArchiveSettingsDialog.tsx
 msgid "Check this series for changed content"
 msgstr "Check this series for changed content"
+
 #: src/base/AppInitializer.ts
 msgid "Checking for authentication…"
 msgstr "Checking for authentication…"
@@ -2167,6 +2168,10 @@ msgstr "Creating theme…"
 msgid "Crimson"
 msgstr "Crimson"
 
+#: src/features/reader/settings/layout/ReaderLayoutSettings.tsx
+msgid "Crop borders"
+msgstr "Crop borders"
+
 #: src/features/archive/components/ArchiveReviewQueue.tsx
 msgid "current"
 msgstr "current"
@@ -2174,9 +2179,6 @@ msgstr "current"
 #: src/features/archive/components/ArchiveReviewQueue.tsx
 msgid "Current"
 msgstr "Current"
-#: src/features/reader/settings/layout/ReaderLayoutSettings.tsx
-msgid "Crop borders"
-msgstr "Crop borders"
 
 #: src/features/migration/components/MigrationDestinationSourceList.tsx
 msgid "Current source"
@@ -2531,6 +2533,11 @@ msgstr "Download badges"
 msgid "Download CBZ"
 msgstr "Download CBZ"
 
+#: src/base/components/downloads/DownloadStateIndicatorCircular.tsx
+#: src/features/downloads/components/DownloadQueueChapterCard.tsx
+msgid "Download failure — {mangaTitle}: {chapterTitle}"
+msgstr "Download failure — {mangaTitle}: {chapterTitle}"
+
 #: src/features/archive/components/ArchiveOverview.tsx
 msgid "Download failures"
 msgstr "Download failures"
@@ -2538,10 +2545,6 @@ msgstr "Download failures"
 #: src/features/archive/components/ArchiveCanonicalWorksPanel.tsx
 msgid "Download JSON"
 msgstr "Download JSON"
-#: src/base/components/downloads/DownloadStateIndicatorCircular.tsx
-#: src/features/downloads/components/DownloadQueueChapterCard.tsx
-msgid "Download failure — {mangaTitle}: {chapterTitle}"
-msgstr "Download failure — {mangaTitle}: {chapterTitle}"
 
 #: src/features/downloads/screens/DownloadSettings.tsx
 msgid "Download location"
@@ -2711,13 +2714,14 @@ msgstr "Entry \"{id}\" not found"
 msgid "Error"
 msgstr "Error"
 
-#: src/features/archive/components/ArchiveOverview.tsx
-msgid "Errors"
-msgstr "Errors"
 #: src/base/components/downloads/DownloadStateIndicatorCircular.tsx
 #: src/features/downloads/components/DownloadQueueChapterCard.tsx
 msgid "Error: {errorMessage}"
 msgstr "Error: {errorMessage}"
+
+#: src/features/archive/components/ArchiveOverview.tsx
+msgid "Errors"
+msgstr "Errors"
 
 #: src/features/settings/Settings.constants.ts
 msgid "Every 12 hours"
@@ -3058,10 +3062,6 @@ msgstr "General"
 #: src/features/settings/screens/About.tsx
 msgid "GitHub Server"
 msgstr "GitHub Server"
-
-#: src/features/settings/screens/About.tsx
-msgid "GitHub WebUI"
-msgstr "GitHub WebUI"
 
 #: src/features/browse/sources/Sources.tsx
 #: src/features/global-search/screens/SearchAll.tsx
@@ -3620,6 +3620,7 @@ msgstr "Load more revisions"
 #: src/features/archive/components/ArchiveCanonicalWorksPanel.tsx
 msgid "Load more works"
 msgstr "Load more works"
+
 #: src/base/AppInitializer.ts
 msgid "Loading client settings…"
 msgstr "Loading client settings…"
@@ -5848,6 +5849,7 @@ msgstr "That series does not exist"
 #: src/features/archive/components/ArchiveCanonicalWorksPanel.tsx
 msgid "That series is already bound to a work, or the priority or the preferred copy is already taken"
 msgstr "That series is already bound to a work, or the priority or the preferred copy is already taken"
+
 #: src/base/notification/BasicAuthDeprecationReminder.ts
 msgid "The \"Basic Authentication\" mode is deprecated and will be removed in the future. Switch to another authentication mode"
 msgstr "The \"Basic Authentication\" mode is deprecated and will be removed in the future. Switch to another authentication mode"
@@ -6179,6 +6181,10 @@ msgstr "This icon will be shown on the system that is running the server"
 msgid "This is the latest version"
 msgstr "This is the latest version"
 
+#: src/features/settings/Settings.constants.ts
+msgid "This mode is deprecated and will be removed in the future"
+msgstr "This mode is deprecated and will be removed in the future"
+
 #: src/features/archive/components/ArchiveReviewQueue.tsx
 msgid "This page does not exist in the candidate"
 msgstr "This page does not exist in the candidate"
@@ -6206,9 +6212,6 @@ msgstr "This source copy cannot be the preferred one"
 #: src/features/archive/components/ArchiveCanonicalWorksPanel.tsx
 msgid "This source copy cannot take over the work"
 msgstr "This source copy cannot take over the work"
-#: src/features/settings/Settings.constants.ts
-msgid "This mode is deprecated and will be removed in the future"
-msgstr "This mode is deprecated and will be removed in the future"
 
 #: src/features/source/browse/components/SourceOptions.tsx
 msgid "This will delete the saved search \"{savedSearch}\""
@@ -6305,6 +6308,10 @@ msgstr "Tracking"
 msgid "Tree Frog Green"
 msgstr "Tree Frog Green"
 
+#: src/features/settings/Settings.constants.ts
+msgid "Tsumiru"
+msgstr "Tsumiru"
+
 #: src/features/settings/screens/ServerSettings.tsx
 #: src/features/tracker/components/cards/TrackerMangaCard.tsx
 msgid "Type"
@@ -6398,6 +6405,7 @@ msgstr "Unable to load the review queue"
 #: src/features/archive/components/ArchiveSweepPanel.tsx
 msgid "Unable to load the sweep state"
 msgstr "Unable to load the sweep state"
+
 #: src/base/AppInitializer.ts
 msgid "Unable to load user settings"
 msgstr "Unable to load user settings"
@@ -6576,6 +6584,10 @@ msgstr "Use the latest released version."
 #: src/features/archive/components/MangaArchiveSettingsDialog.tsx
 msgid "Use the server default"
 msgstr "Use the server default"
+
+#: src/features/settings/Settings.constants.ts
+msgid "Use the Tsumiru WebUI"
+msgstr "Use the Tsumiru WebUI"
 
 #: src/features/settings/Settings.constants.ts
 msgid "Use the version that was delivered with the server release"

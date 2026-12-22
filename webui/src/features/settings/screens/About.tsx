@@ -71,7 +71,9 @@ export function About() {
         (channel) => channel.channel === aboutServer.buildType,
     );
     const isServerUpdateAvailable =
-        !!selectedServerChannelInfo?.tag && selectedServerChannelInfo.tag !== aboutServer.version;
+        !!aboutServer.releaseVersion &&
+        !!selectedServerChannelInfo?.tag &&
+        selectedServerChannelInfo.tag !== aboutServer.releaseVersion;
     const isWebUIUpdateAvailable = !!webUIUpdateData?.checkForWebUIUpdate.updateAvailable;
 
     return (
@@ -92,7 +94,7 @@ export function About() {
                         primary={t`Server version`}
                         secondary={
                             <VersionInfo
-                                version={aboutServer.version}
+                                version={aboutServer.releaseVersion ?? aboutServer.version}
                                 isCheckingForUpdate={isCheckingForServerUpdate}
                                 isUpdateAvailable={isServerUpdateAvailable}
                                 updateCheckError={serverUpdateCheckError}
@@ -154,9 +156,6 @@ export function About() {
             >
                 <ListItemLink to={aboutServer.github} target="_blank" rel="noreferrer">
                     <ListItemText primary={t`GitHub Server`} secondary={aboutServer.github} />
-                </ListItemLink>
-                <ListItemLink to="https://github.com/IMXEren/Suwayomi-WebUI" target="_blank" rel="noreferrer">
-                    <ListItemText primary={t`GitHub WebUI`} secondary="https://github.com/IMXEren/Suwayomi-WebUI" />
                 </ListItemLink>
                 <ListItemLink to={aboutServer.discord} target="_blank" rel="noreferrer">
                     <ListItemText primary={t`Discord`} secondary={aboutServer.discord} />

@@ -51,8 +51,11 @@ export const ServerUpdateChecker = () => {
     const selectedServerChannelInfo = serverUpdateCheckData?.checkForServerUpdates?.find(
         (channel) => channel.channel === aboutServer?.buildType,
     );
-    const version = aboutServer ? aboutServer.version : undefined;
-    const isServerUpdateAvailable = !!selectedServerChannelInfo?.tag && selectedServerChannelInfo.tag !== version;
+    const version = aboutServer?.releaseVersion ?? aboutServer?.version;
+    const isServerUpdateAvailable =
+        !!aboutServer?.releaseVersion &&
+        !!selectedServerChannelInfo?.tag &&
+        selectedServerChannelInfo.tag !== aboutServer.releaseVersion;
 
     const updateChecker = useUpdateChecker(
         'server',
@@ -60,10 +63,7 @@ export const ServerUpdateChecker = () => {
         selectedServerChannelInfo?.tag,
     );
 
-    const changelogUrl =
-        aboutServer?.buildType.toLowerCase() === 'stable'
-            ? 'https://github.com/IMXEren/Suwayomi-Server/releases'
-            : 'https://github.com/IMXEren/Suwayomi-Server/blob/dev/RELEASES.md';
+    const changelogUrl = 'https://github.com/yominexus/yominexus/releases';
 
     const isSameAsCurrent = !version || !serverVersion || serverVersion === version;
 
@@ -123,11 +123,9 @@ export const ServerUpdateChecker = () => {
                 <DialogContentText>{t`Server was updated to version ${version} (${aboutServer?.buildType})`}</DialogContentText>
             </DialogContent>
             <DialogActions>
-                {changelogUrl && (
-                    <Button href={changelogUrl} target="_blank" rel="noreferrer">
-                        {t`Changelog`}
-                    </Button>
-                )}
+                <Button href={changelogUrl} target="_blank" rel="noreferrer">
+                    {t`Changelog`}
+                </Button>
                 <Button
                     onClick={() => {
                         setServerVersion(version);

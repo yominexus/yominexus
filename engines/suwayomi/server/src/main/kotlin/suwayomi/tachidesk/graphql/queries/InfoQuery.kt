@@ -37,6 +37,8 @@ class InfoQuery {
         val instanceId: String,
         val name: String,
         val version: String,
+        @GraphQLDescription("The YomiNexus release this server was built for, null for local builds")
+        val releaseVersion: String?,
         @GraphQLDeprecated("The version includes the revision as the patch number")
         val revision: String,
         val buildType: String,
@@ -51,6 +53,7 @@ class InfoQuery {
             instanceId,
             BuildConfig.NAME,
             BuildConfig.VERSION,
+            BuildConfig.RELEASE_VERSION.ifEmpty { null },
             BuildConfig.REVISION,
             BuildConfig.BUILD_TYPE,
             BuildConfig.BUILD_TIME,

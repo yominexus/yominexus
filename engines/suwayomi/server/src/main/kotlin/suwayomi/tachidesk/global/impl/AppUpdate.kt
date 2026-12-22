@@ -25,14 +25,14 @@ data class UpdateDataClass(
 )
 
 object AppUpdate {
-    // This fork publishes both channels from its own repository. The stable channel is the newest
+    // YomiNexus publishes both channels from its own repository. The stable channel is the newest
     // non-prerelease release, which is what GitHub's /releases/latest returns; the preview channel
     // is the newest release of any kind, so it has to read the list endpoint because /releases/latest
     // skips prereleases.
     private const val LATEST_STABLE_CHANNEL_URL =
-        "https://api.github.com/repos/IMXEren/Suwayomi-Server/releases/latest"
+        "https://api.github.com/repos/yominexus/yominexus/releases/latest"
     private const val LATEST_PREVIEW_CHANNEL_URL =
-        "https://api.github.com/repos/IMXEren/Suwayomi-Server/releases?per_page=1"
+        "https://api.github.com/repos/yominexus/yominexus/releases?per_page=1"
 
     private val logger = KotlinLogging.logger {}
     private val json: Json by injectLazy()
@@ -45,7 +45,7 @@ object AppUpdate {
         ).mapNotNull { (channel, url) -> fetchRelease(channel, url) }
 
     /**
-     * A channel without a release yet is expected (the fork has no stable release until one is cut),
+     * A channel without a release yet is expected (YomiNexus has no stable release until one is cut),
      * so a missing or unreadable release is skipped instead of failing the whole lookup.
      */
     private suspend fun fetchRelease(

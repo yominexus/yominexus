@@ -15,6 +15,7 @@ export const GET_ABOUT = gql`
         aboutServer {
             buildTime
             buildType
+            releaseVersion
             discord
             github
             name
