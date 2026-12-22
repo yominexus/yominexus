@@ -1,0 +1,126 @@
+package suwayomi.tachidesk.manga.model.table
+
+/*
+ * Copyright (C) Contributors to the Suwayomi project
+ *
+ * This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
+
+import eu.kanade.tachiyomi.source.model.SManga
+import eu.kanade.tachiyomi.source.model.UpdateStrategy
+import org.jetbrains.exposed.v1.core.ResultRow
+import org.jetbrains.exposed.v1.core.dao.id.IntIdTable
+import suwayomi.tachidesk.manga.impl.MangaList.proxyThumbnailUrl
+import suwayomi.tachidesk.manga.model.dataclass.MangaAcquisitionPolicy
+import suwayomi.tachidesk.manga.model.dataclass.MangaDataClass
+import suwayomi.tachidesk.manga.model.dataclass.toGenreList
+import suwayomi.tachidesk.manga.model.table.columns.jsonObject
+import suwayomi.tachidesk.manga.model.table.columns.truncatingVarchar
+import suwayomi.tachidesk.manga.model.table.columns.unlimitedVarchar
+import suwayomi.tachidesk.server.serverConfig
+
+object MangaTable : IntIdTable() {
+    val url = varchar("url", 2048)
+    val title = truncatingVarchar("title", 512)
+    val initialized = bool("initialized").default(false)
+
+    val artist = unlimitedVarchar("artist").nullable()
+    val author = unlimitedVarchar("author").nullable()
+    val description = unlimitedVarchar("description").nullable()
+    val genre = unlimitedVarchar("genre").nullable()
+
+    val status = integer("status").default(SManga.UNKNOWN)
+    val thumbnail_url = varchar("thumbnail_url", 2048).nullable()
+    val thumbnailUrlLastFetched = long("thumbnail_url_last_fetched").default(0)
+
+    // the [source] field name is used by some ancestor of IntIdTable
+    val sourceReference = long("source")
+
+    /** the real url of a manga used for the "open in WebView" feature */
+    val realUrl = varchar("real_url", 2048).nullable()
+
+    val lastFetchedAt = long("last_fetched_at").default(0)
+    val chaptersLastFetchedAt = long("chapters_last_fetched_at").default(0)
+
+    val updateStrategy = varchar("update_strategy", 256).default(UpdateStrategy.ALWAYS_UPDATE.name)
+
+    /** Admin-owned shared archive enrollment, mirrored from the built-in admin's MangaUser row. */
+    val inLibrary = bool("in_library").default(false)
+    val inLibraryAt = long("in_library_at").default(0)
+
+    /** Per-series override; null inherits [suwayomi.tachidesk.server.ServerConfig.archiveDefaultAcquisitionPolicy]. */
+    val acquisitionPolicy = varchar("acquisition_policy", 256).nullable()
+
+    /**
+     * Per-series override of how many superseded accepted revisions to keep in addition to the
+     * active one. Null inherits the global default, -1 means unlimited and >= 0 is an explicit
+     * count.
+     */
+    val acceptedRevisionRetention = integer("accepted_revision_retention").nullable()
+
+    val memo = jsonObject("memo")
+}
+
+/**
+ * The per-series acquisition policy override exactly as stored; null means the series inherits the
+ * global default.
+ */
+fun ResultRow.storedAcquisitionPolicyOverride(): MangaAcquisitionPolicy? =
+    this[MangaTable.acquisitionPolicy]?.let { MangaAcquisitionPolicy.valueOf(it) }
+
+/**
+ * The acquisition policy actually applied to a series.
+ *
+ * An explicit per-series override - including MANUAL - always wins; a series without one inherits
+ * the configurable global default. This is the single place the stored override and the setting are
+ * combined.
+ */
+fun MangaAcquisitionPolicy?.effectiveAcquisitionPolicy(): MangaAcquisitionPolicy =
+    this ?: MangaAcquisitionPolicy.valueOf(serverConfig.archiveDefaultAcquisitionPolicy.value)
+
+fun MangaTable.toDataClass(mangaEntry: ResultRow): MangaDataClass {
+    val acquisitionPolicyOverride = mangaEntry.storedAcquisitionPolicyOverride()
+
+    return MangaDataClass(
+        id = mangaEntry[this.id].value,
+        sourceId = mangaEntry[sourceReference].toString(),
+        url = mangaEntry[url],
+        title = mangaEntry[title],
+        thumbnailUrl = proxyThumbnailUrl(mangaEntry[this.id].value),
+        thumbnailUrlLastFetched = mangaEntry[thumbnailUrlLastFetched],
+        initialized = mangaEntry[initialized],
+        artist = mangaEntry[artist],
+        author = mangaEntry[author],
+        description = mangaEntry[description],
+        genre = mangaEntry[genre].toGenreList(),
+        status = MangaStatus.valueOf(mangaEntry[status]).name,
+        realUrl = mangaEntry[realUrl],
+        lastFetchedAt = mangaEntry[lastFetchedAt],
+        chaptersLastFetchedAt = mangaEntry[chaptersLastFetchedAt],
+        updateStrategy = UpdateStrategy.valueOf(mangaEntry[updateStrategy]),
+        inLibrary = mangaEntry[inLibrary],
+        inLibraryAt = mangaEntry[inLibraryAt],
+        acquisitionPolicy = acquisitionPolicyOverride.effectiveAcquisitionPolicy(),
+        acquisitionPolicyOverride = acquisitionPolicyOverride,
+        acceptedRevisionRetention = mangaEntry[acceptedRevisionRetention],
+        memo = mangaEntry[memo],
+    )
+}
+
+enum class MangaStatus(
+    val value: Int,
+) {
+    UNKNOWN(0),
+    ONGOING(1),
+    COMPLETED(2),
+    LICENSED(3),
+    PUBLISHING_FINISHED(4),
+    CANCELLED(5),
+    ON_HIATUS(6),
+    ;
+
+    companion object {
+        fun valueOf(value: Int): MangaStatus = entries.find { it.value == value } ?: UNKNOWN
+    }
+}
