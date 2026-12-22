@@ -1,0 +1,362 @@
+---
+# Compose-first deployment for YomiNexus.
+#
+# Caddy and cloudflared are deliberately NOT part of this file: they stay as host
+# systemd units because they own the public TLS endpoint and the Cloudflare tunnel
+# (see docs/DEPLOY.md). Suwayomi and the rclone FUSE sidecar run here and are kept
+# alive by Docker restart policies instead of a host systemd compose wrapper.
+#
+# Credentials never appear in this file or in the environment. They come from Compose
+# secrets materialised from ./secrets (gitignored):
+#   ./secrets/rclone.conf     rclone remote definition (also used by the app image)
+#   ./secrets/auth_password   Suwayomi auth password
+name: suwayomi
+
+services:
+  # rclone FUSE sidecar: mounts the B2 archive remote on the shared host path so the
+  # host kernel, Suwayomi and (through the same host path) other readers all see it.
+  rclone:
+    image: rclone/rclone:1.75.1
+    container_name: suwayomi-rclone
+    restart: unless-stopped
+    devices:
+      - /dev/fuse
+    cap_add:
+      - SYS_ADMIN
+    security_opt:
+      - apparmor:unconfined
+    command:
+      - mount
+      - "${RCLONE_REMOTE:?set RCLONE_REMOTE in .env, e.g. suwayomi-b2:suwayomi/archive}"
+      - /data
+      - --config=/run/secrets/rclone.conf
+      - --cache-dir=/cache
+      - --vfs-cache-mode=full
+      - --vfs-cache-max-size=${RCLONE_VFS_CACHE_MAX_SIZE:-50G}
+      - --vfs-cache-max-age=${RCLONE_VFS_CACHE_MAX_AGE:-168h}
+      - --vfs-write-back=${RCLONE_VFS_WRITE_BACK:-10s}
+      - --dir-cache-time=${RCLONE_DIR_CACHE_TIME:-10m}
+      # /data is already a bind mount of the shared host path, so rclone must be told it is
+      # allowed to mount over a non-empty mount point. Without this the sidecar crash-loops
+      # with "directory already mounted, use --allow-non-empty to mount anyway: /data".
+      - --allow-non-empty
+      - --allow-other
+      - --uid=1000
+      - --gid=1000
+      - --umask=002
+      - --log-level=${RCLONE_LOG_LEVEL:-INFO}
+    environment:
+      - TZ=${TZ:-Etc/UTC}
+    volumes:
+      # ARCHIVE_HOST_PATH must be a shared (rshared) mount on the host, otherwise the
+      # FUSE mount made inside the container does not propagate back to the host and
+      # the Suwayomi bind mount below would see an empty directory. See docs/DEPLOY.md.
+      - ${ARCHIVE_HOST_PATH:-/srv/suwayomi/archive}:/data:rshared
+      # Local VFS cache survives container restarts and keeps the mount usable offline.
+      - rclone-cache:/cache
+    secrets:
+      - rclone.conf
+    healthcheck:
+      # Checks the mount itself, not the remote. A remote probe (rclone lsjson) runs a Class C
+      # transaction on every interval, and at 30s that alone is ~2,900 transactions a day, which
+      # trips Backblaze's transaction cap and takes the archive down with it. The mount point is
+      # what the app actually needs, and /proc/mounts answers without touching the network.
+      test: ["CMD-SHELL", "grep -q ' /data ' /proc/mounts"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  suwayomi:
+    image: ${SUWAYOMI_IMAGE:-ghcr.io/yominexus/yominexus:stable}
+    container_name: suwayomi
+    restart: unless-stopped
+    depends_on:
+      rclone:
+        # Started, not healthy: a remote-side problem (an expired credential, or a Backblaze
+        # transaction cap) must not keep the app itself from starting.
+        condition: service_started
+        restart: true
+      prowl:
+        condition: service_healthy
+    environment:
+      - TZ=${TZ:-Etc/UTC}
+      # Archive wiring. The mounted B2 view is /archive, never the legacy downloads dir
+      # (downloads and the revision staging root stay on the local ./data volume).
+      - ARCHIVE_PATH=/archive
+      - ARCHIVE_STAGING_PATH=/home/suwayomi/.local/share/Tachidesk/staging
+      - ARCHIVE_RCLONE_REMOTE=${RCLONE_REMOTE:-}
+      - ARCHIVE_RCLONE_EXECUTABLE=rclone
+      # The same rclone.conf the sidecar uses, so direct `rclone lsjson` / `rclone link`
+      # verification runs against the remote instead of the FUSE mount.
+      - RCLONE_CONFIG=/run/secrets/rclone.conf
+      # Native UI login is enabled by default; the password comes from a Compose secret.
+      # AUTH_MODE uses the exact AuthMode enum name.
+      - AUTH_MODE=${AUTH_MODE:-UI_LOGIN}
+      - AUTH_USERNAME=${AUTH_USERNAME:-admin}
+      - AUTH_PASSWORD_FILE=/run/secrets/auth_password
+      - BIND_IP=${BIND_IP:-0.0.0.0}
+      - BIND_PORT=${BIND_PORT:-4567}
+      # Serve the WebUI bundled in this image and never let the server replace it with an
+      # upstream release: the archival dashboard only exists in the bundled build.
+      - WEB_UI_ENABLED=${WEB_UI_ENABLED:-true}
+      - WEB_UI_FLAVOR=${WEB_UI_FLAVOR:-Custom}
+      - WEB_UI_CHANNEL=${WEB_UI_CHANNEL:-BUNDLED}
+      - WEB_UI_UPDATE_INTERVAL=${WEB_UI_UPDATE_INTERVAL:-0}
+      # KCEF backs extension-created Android WebViews even when the user-facing WebView
+      # selects Prowl. Keep the raised shm_size for the renderer.
+      - KCEF_ENABLED=${KCEF_ENABLED:-true}
+      - MAX_SOURCES_IN_PARALLEL=${MAX_SOURCES_IN_PARALLEL:-4}
+      # Only the embedded Chromium (WebView) honours these; the JVM ignores proxy variables.
+      # Chromium cannot send proxy credentials, so this points at the unauthenticated local hop.
+      # Internal hosts and Backblaze stay direct.
+      - HTTP_PROXY=${SUWAYOMI_HTTP_PROXY:-http://http-proxy:8118}
+      - HTTPS_PROXY=${SUWAYOMI_HTTP_PROXY:-http://http-proxy:8118}
+      - ALL_PROXY=${SUWAYOMI_HTTP_PROXY:-http://http-proxy:8118}
+      - http_proxy=${SUWAYOMI_HTTP_PROXY:-http://http-proxy:8118}
+      - https_proxy=${SUWAYOMI_HTTP_PROXY:-http://http-proxy:8118}
+      - all_proxy=${SUWAYOMI_HTTP_PROXY:-http://http-proxy:8118}
+      - NO_PROXY=${SUWAYOMI_NO_PROXY:-localhost,127.0.0.1,::1,suwayomi-rclone,http-proxy,warp-bridge,backblazeb2.com}
+      - no_proxy=${SUWAYOMI_NO_PROXY:-localhost,127.0.0.1,::1,suwayomi-rclone,http-proxy,warp-bridge,backblazeb2.com}
+      - FLARESOLVERR_ENABLED=${FLARESOLVERR_ENABLED:-true}
+      - FLARESOLVERR_URL=http://prowl:8191
+      # The WebView can either use the embedded browser or the external one, which is
+      # served through the authenticated VNC proxy on this origin.
+      - WEB_VIEW_PROVIDER=${WEB_VIEW_PROVIDER:-PROWL_VNC}
+      - WEB_VIEW_VNC_URL=${WEB_VIEW_VNC_URL:-http://vnc:6080}
+      - WEB_VIEW_EGRESS_RULES_DIR=/webview-egress-rules
+      # Source requests and extension WebViews use the host-routing hop; named Prowl
+      # contexts use the same assigned upstream directly.
+      - SOCKS_PROXY_ENABLED=${SOCKS_PROXY_ENABLED:-true}
+      - SOCKS_PROXY_VERSION=5
+      - SOCKS_PROXY_HOST=${SOCKS_PROXY_HOST:-egress-hop}
+      - SOCKS_PROXY_PORT=${SOCKS_PROXY_PORT:-1080}
+    volumes:
+      # Local data: H2 database, downloads and the revision staging root.
+      - ${DATA_HOST_PATH:-./data}:/home/suwayomi/.local/share/Tachidesk
+      # The archive view is the rclone sidecar's mount, reached through the shared host path.
+      - ${ARCHIVE_HOST_PATH:-/srv/suwayomi/archive}:/archive:rshared
+      - ./egress-rules:/webview-egress-rules:ro
+    # Reachable only through the host reverse proxy / tunnel, never directly.
+    ports:
+      - "127.0.0.1:4567:4567"
+    # The persisted SOCKS proxy settings point at the host WARP proxy, and the source HTTP
+    # client honours them, so the host gateway must resolve inside this container.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    # Chromium allocates from /dev/shm; Docker's 64 MiB default is not enough for KCEF.
+    shm_size: ${SUWAYOMI_SHM_SIZE:-512m}
+    secrets:
+      - rclone.conf
+      - auth_password
+
+  # Per-host egress switch. Source requests and extension WebViews reach it through the app's
+  # SOCKS setting, and Prowl's default context uses it through PROWL_PROXY_URL. It picks an upstream by
+  # destination host: the one whose rule file in egress-rules lists the host, and the configured
+  # fallback for everything else. Its configuration holds proxy credentials, so it lives in
+  # ./secrets and never in this file.
+  egress-hop:
+    image: gogost/gost:3
+    container_name: egress-hop
+    restart: unless-stopped
+    command: -C /cfg.json
+    volumes:
+      - ./secrets/egress-hop.json:/cfg.json:ro
+      - ./egress-rules:/rules:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    expose:
+      - "1080"
+
+  # Keeps each watched host on an egress that still serves it. Runs periodically, probes every
+  # candidate upstream directly (the configured low-cost candidate first, so a host that can move
+  # off paid egress does), and rewrites the hop's rule files, which the hop hot-reloads. The hop
+  # mounts egress-rules read-only; this service needs it writable, so the two declare their own
+  # mount specs.
+  egress-prober:
+    image: python:3.12-alpine
+    container_name: egress-prober
+    restart: unless-stopped
+    command: [python, -u, /app/egress-prober-loop.py, "${EGRESS_PROBER_INTERVAL_SECONDS:-3600}"]
+    volumes:
+      - ./secrets/egress-upstreams.json:/secrets/egress-upstreams.json:ro
+      - ./egress-rules:/egress-rules
+      - ./scripts/egress-prober.py:/app/egress-prober.py:ro
+      - ./scripts/egress-prober-loop.py:/app/egress-prober-loop.py:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  # Browser service for the app's FlareSolverr-compatible client and user-facing WebViews.
+  # Its default profile uses the routing hop; named proxy-bound contexts retain separate cookies.
+  prowl:
+    image: ${PROWL_IMAGE:-prowl:local}
+    restart: unless-stopped
+    depends_on:
+      display:
+        condition: service_healthy
+    environment:
+      - TZ=${TZ:-Etc/UTC}
+      - DISPLAY=display:0
+      - PROWL_HOST=0.0.0.0
+      - PROWL_PORT=8191
+      # The headed browser's launch window, kept at the display size (GEOMETRY on the display
+      # service below) so the page lays out at the size actually visible instead of the larger
+      # persona fingerprint screen, which would clip the right edge and the bottom of the browser.
+      - PROWL_WINDOW_SIZE=${PROWL_WINDOW_SIZE:-1600x900}
+      - PROWL_PROFILE_DIR=/state/profile
+      - PROWL_PROFILE_ARCHIVE=/state/browser-profile.zip
+      - PROWL_EGRESS_BOUNDARY=context
+      - PROWL_EGRESSES_FILE=/run/secrets/prowl_egresses
+      - PROWL_SESSION_STATE_DIR=/state/sessions
+      # A few concurrent loads, so an interactive WebView does not starve the app's own solves.
+      - PROWL_MAX_CONCURRENCY=${PROWL_MAX_CONCURRENCY:-6}
+      # Interactive tabs are reaped after this long with no activity. The app polls the tab list
+      # while a view is open, and that poll is what counts as activity, so a tab being displayed
+      # stays alive and a forgotten one is collected. This is the backstop for a view that goes
+      # away without its socket closing, which would otherwise starve the fetch path the app's
+      # own challenge solving depends on.
+      - PROWL_INTERACTIVE_IDLE_SECONDS=${PROWL_INTERACTIVE_IDLE_SECONDS:-300}
+      - PROWL_MAX_SESSIONS=32
+      # Unpacked browser extensions, one subdirectory per extension, each with its manifest at
+      # its root. Prowl reads the directory at launch, so adding or removing one needs the
+      # service recreated rather than only restarted. The mount is writable on purpose: Chrome
+      # writes metadata beside an unpacked extension, and measured here, a read-only directory
+      # makes its startup hang rather than fail (60s with no debugging port, against 1.1s from a
+      # writable copy of the same extension).
+      - PROWL_EXTENSIONS_DIR=/extensions
+      # The default context uses the routing hop; named contexts use the private secret.
+      - PROWL_PROXY_URL=socks5://${SOCKS_PROXY_HOST:-egress-hop}:${SOCKS_PROXY_PORT:-1080}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    expose:
+      - "8191"
+    volumes:
+      - prowl-state:/state
+      - ./extensions:/extensions
+    secrets:
+      - prowl_egresses
+    # Chromium allocates from /dev/shm. Measured on this host, 512m is ample: the browser
+    # uses none of it for ordinary navigation or challenge solving.
+    shm_size: ${PROWL_SHM_SIZE:-512m}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8191/healthz || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+
+  # X display the headed browser above renders to.
+  display:
+    image: ghcr.io/imxeren/xvfb:main
+    restart: unless-stopped
+    environment:
+      # The client scales the framebuffer to the panel, so every pixel here is a pixel that has to
+      # cross the network. 1600x900 carries 31 percent fewer pixels than 1920x1080 and is still
+      # comfortable to read; raise it here or in .env if the detail is worth the bandwidth.
+      - GEOMETRY=${DISPLAY_GEOMETRY:-1600x900x24}
+      - DISPLAY=:0
+    volumes:
+      # The X socket, shared so the vnc surface below can attach to this server. Xvfb runs with
+      # access control disabled, so no Xauthority file is involved.
+      - xvfb-socket:/tmp/.X11-unix
+    healthcheck:
+      test: ["CMD-SHELL", "test -S /tmp/.X11-unix/X0"]
+      interval: 1s
+      timeout: 2s
+      retries: 10
+      start_period: 2s
+
+  # Window management for the display above. A bare Xvfb honours whatever size a window asks for,
+  # which is larger than the screen, so without this the right edge and the bottom of the browser
+  # are clipped and its controls are unreachable. Nothing else is provided here: no desktop, no
+  # panel, no wallpaper.
+  wm:
+    build:
+      context: ./wm
+    image: ${WM_IMAGE:-suwayomi-wm:local}
+    container_name: suwayomi-wm
+    restart: unless-stopped
+    depends_on:
+      display:
+        condition: service_healthy
+    environment:
+      - TZ=${TZ:-Etc/UTC}
+      - DISPLAY_NUM=${VNC_DISPLAY_NUM:-0}
+    volumes:
+      - xvfb-socket:/tmp/.X11-unix:ro
+
+  # VNC surface for the display. x11vnc attaches to the X socket above and websockify serves the
+  # noVNC client with a WebSocket bridge, so a browser can be driven from a web page instead of
+  # through the app's canvas protocol. Nothing is published to the host: the app brokers access,
+  # and the raw VNC port stays on loopback inside this container.
+  vnc:
+    build:
+      context: ./vnc
+    image: ${VNC_IMAGE:-suwayomi-vnc:local}
+    container_name: suwayomi-vnc
+    restart: unless-stopped
+    depends_on:
+      display:
+        condition: service_healthy
+    environment:
+      - TZ=${TZ:-Etc/UTC}
+      - DISPLAY_NUM=${VNC_DISPLAY_NUM:-0}
+      - VNC_WEB_PORT=${VNC_WEB_PORT:-6080}
+      # How often the entrypoint proves the RFB handshake still completes, so a wedged x11vnc is
+      # restarted instead of leaving clients on "Connecting...".
+      - VNC_WATCH_INTERVAL_SECONDS=${VNC_WATCH_INTERVAL_SECONDS:-20}
+    volumes:
+      - xvfb-socket:/tmp/.X11-unix:ro
+    expose:
+      - "${VNC_WEB_PORT:-6080}"
+    healthcheck:
+      # Both halves matter: the client being served, and the RFB server actually answering. A bare
+      # TCP connect passes while x11vnc is wedged, which is how a dead surface looked healthy.
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          curl -fsS -o /dev/null http://127.0.0.1:${VNC_WEB_PORT:-6080}/vnc.html &&
+          timeout 8 bash -c 'exec 3<>/dev/tcp/127.0.0.1/5900; head -c 12 <&3' | grep -q 'RFB 003'
+      interval: 15s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  # HTTP-to-SOCKS bridge for clients that require an HTTP proxy.
+  http-proxy:
+    image: gogost/gost:3
+    container_name: http-proxy
+    restart: unless-stopped
+    command: -L http://:8118 -F ${WEBVIEW_PROXY_UPSTREAM:-socks5://host.docker.internal:${WARP_PROXY_PORT:-40001}}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  # Exposes the host WARP SOCKS proxy (loopback only) to the compose network, so containers can
+  # reach it at host.docker.internal:${WARP_PROXY_PORT}. Requires `warp-cli mode proxy` on the
+  # host; it does not route any traffic by itself.
+  warp-bridge:
+    image: alpine/socat:latest
+    container_name: warp-bridge
+    restart: unless-stopped
+    network_mode: host
+    command: TCP-LISTEN:${WARP_PROXY_PORT:-40001},fork,reuseaddr TCP:127.0.0.1:${WARP_PROXY_SOURCE_PORT:-40000}
+
+volumes:
+  rclone-cache:
+  # X socket shared between the display and the VNC surface.
+  xvfb-socket:
+  # Declared external so the warmed browser profile from the standalone deployment is
+  # reused instead of a fresh, untrusted profile being created.
+  prowl-state:
+    external: true
+    name: prowl-state
+
+secrets:
+  rclone.conf:
+    file: ./secrets/rclone.conf
+  auth_password:
+    file: ./secrets/auth_password
+  prowl_egresses:
+    file: ./secrets/prowl_egresses

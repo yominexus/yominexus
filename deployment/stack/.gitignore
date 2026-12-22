@@ -1,0 +1,8 @@
+/data/
+/egress-rules/
+/extensions/
+/.env
+/secrets/*
+!/secrets/README.md
+!/secrets/egress-upstreams.json.example
+__pycache__/
