@@ -25,10 +25,20 @@ services:
       - SYS_ADMIN
     security_opt:
       - apparmor:unconfined
+    # A crash leaves a dead mount behind, which is cleared before mounting again. The folder below
+    # it belongs to root, so the app cannot write to the local disk while the mount is down.
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        umount -l /data/remote 2>/dev/null
+        mkdir -p /data/remote
+        exec rclone "$$@"
+      - rclone
     command:
       - mount
       - "${RCLONE_REMOTE:?set RCLONE_REMOTE in .env, e.g. suwayomi-b2:suwayomi/archive}"
-      - /data
+      - /data/remote
       - --config=/run/secrets/rclone.conf
       - --cache-dir=/cache
       - --vfs-cache-mode=full
@@ -36,10 +46,6 @@ services:
       - --vfs-cache-max-age=${RCLONE_VFS_CACHE_MAX_AGE:-168h}
       - --vfs-write-back=${RCLONE_VFS_WRITE_BACK:-10s}
       - --dir-cache-time=${RCLONE_DIR_CACHE_TIME:-10m}
-      # /data is already a bind mount of the shared host path, so rclone must be told it is
-      # allowed to mount over a non-empty mount point. Without this the sidecar crash-loops
-      # with "directory already mounted, use --allow-non-empty to mount anyway: /data".
-      - --allow-non-empty
       - --allow-other
       - --uid=1000
       - --gid=1000
@@ -61,7 +67,7 @@ services:
       # transaction on every interval, and at 30s that alone is ~2,900 transactions a day, which
       # trips Backblaze's transaction cap and takes the archive down with it. The mount point is
       # what the app actually needs, and /proc/mounts answers without touching the network.
-      test: ["CMD-SHELL", "grep -q ' /data fuse.rclone ' /proc/mounts"]
+      test: ["CMD-SHELL", "grep -q ' /data/remote fuse.rclone ' /proc/mounts"]
       interval: 60s
       timeout: 10s
       retries: 3
@@ -83,7 +89,7 @@ services:
       - TZ=${TZ:-Etc/UTC}
       # Archive wiring. The mounted B2 view is /archive, never the legacy downloads dir
       # (downloads and the revision staging root stay on the local ./data volume).
-      - ARCHIVE_PATH=/archive
+      - ARCHIVE_PATH=/archive/remote
       - ARCHIVE_STAGING_PATH=/home/suwayomi/.local/share/Tachidesk/staging
       - ARCHIVE_RCLONE_REMOTE=${RCLONE_REMOTE:-}
       - ARCHIVE_RCLONE_EXECUTABLE=rclone
@@ -135,7 +141,8 @@ services:
       # Local data: H2 database, downloads and the revision staging root.
       - ${DATA_HOST_PATH:-./data}:/home/suwayomi/.local/share/Tachidesk
       # The archive view is the rclone sidecar's mount, reached through the shared host path.
-      - ${ARCHIVE_HOST_PATH:-/srv/suwayomi/archive}:/archive:rshared
+      # The folder above the mount, so the app follows when the mount goes away and comes back.
+      - ${ARCHIVE_HOST_PATH:-/srv/suwayomi/archive}:/archive:rslave
       - ./egress-rules:/webview-egress-rules:ro
     # Reachable only through the host reverse proxy / tunnel, never directly.
     ports:

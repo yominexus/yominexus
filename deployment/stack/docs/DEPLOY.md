@@ -18,7 +18,7 @@ Caddy (host systemd)            ── owns the public TLS endpoint, proxies to 
    ▼
 127.0.0.1:4567  ──►  suwayomi (docker compose, restart: unless-stopped)
                         │  /home/suwayomi/.local/share/Tachidesk  (local: H2 DB, downloads, staging)
-                        │  /archive  (bind of the shared host path)
+                        │  /archive  (bind of the shared host path, mount in remote/)
                         ▼
                    /srv/suwayomi/archive  (host path, mount --make-rshared)
                         ▲
@@ -79,9 +79,9 @@ Compose project at boot.
    /srv/suwayomi/archive  /srv/suwayomi/archive  none  bind,rshared  0 0
    ```
 
-   Note that the sidecar mounts onto `/data`, which is already a bind mount of this host
-   path. rclone therefore needs `--allow-non-empty` (already set in the compose file),
-   otherwise it crash-loops with `directory already mounted, use --allow-non-empty`.
+   The sidecar mounts the remote onto the `remote` folder inside this path, and the app sees it as
+   `/archive/remote`. The app follows when the sidecar restarts, and it cannot write there while
+   the mount is down.
 
 2. Create the secrets directory and the secret files (all are gitignored):
 
@@ -219,9 +219,9 @@ The FUSE mount made inside the sidecar must be visible on the host:
 
 ```sh
 # from the host
-mount | grep /srv/suwayomi/archive
-ls -la /srv/suwayomi/archive
-findmnt -o TARGET,PROPAGATION /srv/suwayomi/archive   # expect "shared" / "rshared"
+mount | grep /srv/suwayomi/archive/remote
+ls -la /srv/suwayomi/archive/remote
+findmnt -o TARGET,PROPAGATION /srv/suwayomi/archive/remote   # expect "shared" / "rshared"
 ```
 
 If the path is empty, propagation is not shared: re-run `mount --make-rshared` and
@@ -576,7 +576,7 @@ you remove it.
 2. If a container FUSE mount is still attached, unmount it on the host:
 
    ```sh
-   sudo fusermount -u /srv/suwayomi/archive 2>/dev/null || true
+   sudo fusermount -u /srv/suwayomi/archive/remote 2>/dev/null || true
    ```
 
 3. Re-enable the previous units:
@@ -599,7 +599,7 @@ you remove it.
   `ARCHIVE_*` environment variables onto those keys. If a future server version ships a
   reference config without those keys, the mapping is a no-op and the values must be set
   through the WebUI instead.
-- The rclone sidecar healthcheck checks the mount itself (`grep ' /data fuse.rclone ' /proc/mounts`), not the
+- The rclone sidecar healthcheck checks the mount itself (`grep ' /data/remote fuse.rclone ' /proc/mounts`), not the
   remote: a remote probe would spend a Backblaze Class C transaction on every interval and trip the
   account's transaction cap. Suwayomi therefore waits only for the sidecar to be *started*
   (`condition: service_started`), so a remote-side problem does not stop the app from starting.
