@@ -6,6 +6,7 @@ import com.expediagroup.graphql.generator.annotations.GraphQLDeprecated
 import com.expediagroup.graphql.generator.annotations.GraphQLIgnore
 import io.javalin.http.UploadedFile
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.withTimeout
 import suwayomi.tachidesk.graphql.directives.RequireAuth
 import suwayomi.tachidesk.graphql.server.TemporaryFileStorage
@@ -84,13 +85,15 @@ class BackupMutation {
                         },
                 )
 
-            // a durable restore already reports its queued state synchronously; only a restore that has
-            // not published a state yet has to wait to be woken
+            // A durable restore reports its queued state synchronously. Other restores publish state asynchronously.
             if (ProtoBackupImport.getRestoreState(restoreId, userId) == null) {
                 withTimeout(10.seconds) {
-                    ProtoBackupImport.notifyFlow.first {
-                        ProtoBackupImport.getRestoreState(restoreId, userId) != null
-                    }
+                    ProtoBackupImport.notifyFlow
+                        .onSubscription {
+                            if (ProtoBackupImport.getRestoreState(restoreId, userId) != null) emit(Unit)
+                        }.first {
+                            ProtoBackupImport.getRestoreState(restoreId, userId) != null
+                        }
                 }
             }
 
@@ -156,11 +159,11 @@ class BackupMutation {
 
         val backup = ProtoBackupExport.createBackup(userId, effectiveFlags)
 
-        TemporaryFileStorage.saveFile(filename, backup)
+        val token = TemporaryFileStorage.saveFile(filename, backup)
 
         return CreateBackupPayload(
             clientMutationId = input?.clientMutationId,
-            url = "/api/graphql/files/backup/$filename",
+            url = "/api/graphql/files/backup/$token",
         )
     }
 }

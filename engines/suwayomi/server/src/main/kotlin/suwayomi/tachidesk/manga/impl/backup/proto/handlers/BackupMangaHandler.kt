@@ -10,11 +10,13 @@ package suwayomi.tachidesk.manga.impl.backup.proto.handlers
 import eu.kanade.tachiyomi.source.model.UpdateStrategy
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import org.jetbrains.exposed.v1.core.Case
 import org.jetbrains.exposed.v1.core.Op
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.core.greater
 import org.jetbrains.exposed.v1.core.greaterEq
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.inSubQuery
@@ -70,6 +72,7 @@ object BackupMangaHandler {
         userId: Int,
         flags: BackupFlags,
         since: Long? = null,
+        removedSince: Long? = null,
     ): List<BackupManga> =
         dbTransaction {
             if (!flags.includeManga) {
@@ -82,14 +85,20 @@ object BackupMangaHandler {
                         ChapterTable
                             .getWithUserData(userId)
                             .select(ChapterTable.manga)
-                            .where { ChapterUserTable.lastModifiedAt greaterEq it }
+                            .where { (ChapterUserTable.lastModifiedAt greaterEq it) or (ChapterTable.fetchedAt greaterEq it) }
                     (MangaUserTable.lastModifiedAt greaterEq it) or (MangaTable.id inSubQuery chapterChanged)
                 } ?: Op.TRUE
+            val removed =
+                removedSince?.let {
+                    (MangaUserTable.inLibrary eq false) and
+                        (MangaUserTable.inLibraryAt greater 0L) and
+                        (MangaUserTable.lastModifiedAt greaterEq it)
+                } ?: Op.FALSE
             val manga =
                 MangaTable
                     .getWithUserData(userId)
                     .selectAll()
-                    .where { (MangaUserTable.inLibrary eq true) and changed }
+                    .where { ((MangaUserTable.inLibrary eq true) and changed) or removed }
                     .toList()
 
             manga.map { mangaRow ->
@@ -101,7 +110,7 @@ object BackupMangaHandler {
                         artist = mangaRow[MangaTable.artist],
                         author = mangaRow[MangaTable.author],
                         description = mangaRow[MangaTable.description],
-                        genre = mangaRow[MangaTable.genre]?.split(", ") ?: emptyList(),
+                        genre = mangaRow[MangaTable.genre]?.split(", ")?.filter { it.isNotEmpty() } ?: emptyList(),
                         status = MangaStatus.valueOf(mangaRow[MangaTable.status]).value,
                         thumbnailUrl = mangaRow[MangaTable.thumbnail_url],
                         dateAdded = mangaRow[MangaUserTable.inLibraryAt].seconds.inWholeMilliseconds,
@@ -109,6 +118,7 @@ object BackupMangaHandler {
                         viewer_flags = mangaRow[MangaUserTable.viewerFlags],
                         chapterFlags = mangaRow[MangaUserTable.chapterFlags],
                         updateStrategy = UpdateStrategy.valueOf(mangaRow[MangaTable.updateStrategy]),
+                        favorite = mangaRow[MangaUserTable.inLibrary],
                         lastModifiedAt = mangaRow[MangaUserTable.lastModifiedAt],
                         version = mangaRow[MangaUserTable.version],
                         initialized = mangaRow[MangaTable.initialized],
@@ -154,7 +164,7 @@ object BackupMangaHandler {
                                     dateUpload = it[ChapterTable.date_upload],
                                     chapterNumber = it[ChapterTable.chapter_number],
                                     sourceOrder = chapters.size - it[ChapterTable.sourceOrder],
-                                    lastModifiedAt = it.getOrNull(ChapterUserTable.lastModifiedAt) ?: 0,
+                                    lastModifiedAt = max(it.getOrNull(ChapterUserTable.lastModifiedAt) ?: 0, it[ChapterTable.fetchedAt]),
                                     version = it.getOrNull(ChapterUserTable.version) ?: 0,
                                     memo = Json.encodeToString(it[ChapterTable.memo]).encodeToByteArray(),
                                 ).apply {
@@ -302,7 +312,12 @@ object BackupMangaHandler {
         val restoreMode = if (dbManga != null) RestoreMode.EXISTING else RestoreMode.NEW
         // a newer local copy wins the next upload; categories and tracking are part of the manga's version
         val keepLocalManga =
-            syncMode == SyncRestoreMode.ADOPT && dbManga != null && manga.version < dbManga[MangaUserTable.version]
+            syncMode == SyncRestoreMode.ADOPT && manga.version < (dbManga?.getOrNull(MangaUserTable.version) ?: 0)
+        val heldInLibrary = dbManga?.getOrNull(MangaUserTable.inLibrary) == true
+        val winsNextUpload = syncMode == SyncRestoreMode.CONVERGE && heldInLibrary
+        val coverChanged =
+            dbManga == null ||
+                (!keepLocalManga && manga.thumbnailUrl != null && manga.thumbnailUrl != dbManga[MangaTable.thumbnail_url])
 
         // The acquisition policy is only authoritative with its presence marker: without it the value
         // is a legacy field, not an explicit choice, so an absent or unknown value must keep the stored
@@ -340,11 +355,12 @@ object BackupMangaHandler {
                                 it[genre] = manga.genre.joinToString()
                                 it[status] = manga.status
                                 it[thumbnail_url] = manga.thumbnailUrl
+                                it[MangaTable.thumbnailUrlLastFetched] = Clock.System.now().epochSeconds
                                 it[updateStrategy] = manga.updateStrategy.name
 
                                 it[sourceReference] = manga.source
 
-                                it[initialized] = manga.description != null
+                                it[initialized] = manga.isInitialized(syncMode)
 
                                 it[memo] = Json.decodeFromString<JsonObject>(manga.memo.decodeToString())
                                 // a new series has no stored override, so an explicit or legacy known
@@ -369,9 +385,12 @@ object BackupMangaHandler {
                             it[genre] = manga.genre.ifEmpty { null }?.joinToString() ?: dbManga[genre]
                             it[status] = manga.status
                             it[thumbnail_url] = manga.thumbnailUrl ?: dbManga[thumbnail_url]
+                            if (coverChanged) {
+                                it[MangaTable.thumbnailUrlLastFetched] = Clock.System.now().epochSeconds
+                            }
                             it[updateStrategy] = manga.updateStrategy.name
 
-                            it[initialized] = dbManga[initialized] || manga.description != null
+                            it[initialized] = manga.isInitialized(syncMode, dbManga[initialized])
 
                             it[memo] = Json.decodeFromString<JsonObject>(manga.memo.decodeToString())
                             // only a backup that marks the field authoritative may change the stored
@@ -397,7 +416,7 @@ object BackupMangaHandler {
                             if (syncMode == SyncRestoreMode.ADOPT) {
                                 manga.favorite
                             } else {
-                                dbManga?.get(MangaUserTable.inLibrary) == true || manga.favorite
+                                heldInLibrary || manga.favorite
                             }
                         it[inLibraryAt] = manga.dateAdded.milliseconds.inWholeSeconds
 
@@ -410,9 +429,9 @@ object BackupMangaHandler {
                             it[chapterFlags] = manga.chapterFlags
                         }
 
-                        if (syncMode == SyncRestoreMode.CONVERGE) {
+                        if (winsNextUpload) {
                             it[lastModifiedAt] = Clock.System.now().epochSeconds
-                            it[version] = max(manga.version, dbManga?.get(MangaUserTable.version) ?: 0) + 1
+                            it[version] = max(manga.version, dbManga?.getOrNull(MangaUserTable.version) ?: 0) + 1
                         } else {
                             it[lastModifiedAt] = manga.lastModifiedAt
                             it[version] = manga.version
@@ -421,8 +440,9 @@ object BackupMangaHandler {
                     }
                 }
 
-                // delete thumbnail in case cached data still exists
-                clearThumbnail(mangaId)
+                if (coverChanged) {
+                    clearThumbnail(mangaId)
+                }
 
                 if (flags.includeClientData && manga.meta.isNotEmpty()) {
                     modifyMangasMetas(userId, mapOf(mangaId to manga.meta))
@@ -447,6 +467,11 @@ object BackupMangaHandler {
 
         // TODO: insert/merge history
     }
+
+    private fun BackupManga.isInitialized(
+        syncMode: SyncRestoreMode,
+        heldInitialized: Boolean = false,
+    ): Boolean = heldInitialized || initialized || (!syncMode.isSync && description != null)
 
     private fun getMangaChapterToRestoreInfo(
         mangaId: Int,
@@ -579,7 +604,8 @@ object BackupMangaHandler {
                             .coerceAtLeast(userData?.get(ChapterUserTable.lastReadAt) ?: 0)
                 }
 
-                when (syncMode) {
+                val hasNothingToMerge = userData == null && syncMode == SyncRestoreMode.CONVERGE
+                when (if (hasNothingToMerge) SyncRestoreMode.ADOPT else syncMode) {
                     SyncRestoreMode.ADOPT -> {
                         this[ChapterUserTable.lastModifiedAt] = backupChapter.lastModifiedAt
                         this[ChapterUserTable.version] = backupChapter.version
@@ -617,6 +643,49 @@ object BackupMangaHandler {
                     }
 
             modifyChaptersMetas(userId, metaEntryByChapterId)
+        }
+
+        if (syncMode == SyncRestoreMode.NONE && flags.includeHistory) {
+            restoreMangaHistory(userId, mangaId, history)
+        }
+    }
+
+    private fun restoreMangaHistory(
+        userId: Int,
+        mangaId: Int,
+        history: List<BackupHistory>,
+    ) {
+        val historyByUrl =
+            history
+                .groupBy({ it.url }, { it.lastRead })
+                .mapValues { (_, timestamps) -> timestamps.max().milliseconds.inWholeSeconds }
+                .filterValues { it > 0 }
+        if (historyByUrl.isEmpty()) return
+
+        val chapterHistory =
+            ChapterTable
+                .select(ChapterTable.id, ChapterTable.url)
+                .where { ChapterTable.manga eq mangaId }
+                .mapNotNull { chapter ->
+                    historyByUrl[chapter[ChapterTable.url]]?.let { chapter[ChapterTable.id].value to it }
+                }
+        if (chapterHistory.isEmpty()) return
+
+        ChapterUserTable.batchUpsert(
+            chapterHistory,
+            ChapterUserTable.user,
+            ChapterUserTable.chapter,
+            onUpdate = { update ->
+                val incoming = insertValue(ChapterUserTable.lastReadAt)
+                update[ChapterUserTable.lastReadAt] =
+                    Case()
+                        .When(ChapterUserTable.lastReadAt greater incoming, ChapterUserTable.lastReadAt)
+                        .Else(incoming)
+            },
+        ) { (chapterId, lastReadAt) ->
+            this[ChapterUserTable.user] = userId
+            this[ChapterUserTable.chapter] = chapterId
+            this[ChapterUserTable.lastReadAt] = lastReadAt
         }
     }
 

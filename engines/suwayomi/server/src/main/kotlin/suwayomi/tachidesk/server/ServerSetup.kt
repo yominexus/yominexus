@@ -45,6 +45,7 @@ import suwayomi.tachidesk.global.impl.KcefWebView.Companion.toCefCookie
 import suwayomi.tachidesk.global.impl.sync.SyncManager
 import suwayomi.tachidesk.global.impl.util.Bcrypt
 import suwayomi.tachidesk.global.model.table.UserAccountTable
+import suwayomi.tachidesk.graphql.types.AuthMode
 import suwayomi.tachidesk.graphql.types.DatabaseType
 import suwayomi.tachidesk.graphql.types.WebViewProvider
 import suwayomi.tachidesk.i18n.LocalizationHelper
@@ -84,6 +85,7 @@ import xyz.nulldev.androidcompat.androidCompatModule
 import xyz.nulldev.androidcompat.webkit.KcefWebViewProvider
 import xyz.nulldev.ts.config.ApplicationRootDir
 import xyz.nulldev.ts.config.BASE_LOGGER_NAME
+import xyz.nulldev.ts.config.ConfigManager
 import xyz.nulldev.ts.config.GlobalConfigManager
 import xyz.nulldev.ts.config.configManagerModule
 import xyz.nulldev.ts.config.initLoggerConfig
@@ -181,6 +183,21 @@ fun setupLogLevelUpdating(
         },
         ignoreInitialValue = false,
     )
+}
+
+/**
+ * Brings server.conf up-to-date. [ConfigManager.updateUserConfig] persists the document the lambda
+ * returns.
+ */
+fun migrateUserConfig(configManager: ConfigManager) {
+    configManager.updateUserConfig {
+        try {
+            migrateConfig(this, it)
+        } catch (e: Throwable) {
+            logger.error(e) { "Failed to migrate config" }
+            shutdownApp(ExitCode.ConfigMigrationFailure)
+        }
+    }
 }
 
 fun serverModule(applicationDirs: ApplicationDirs): Module =
@@ -337,17 +354,7 @@ fun applicationSetup() {
                 dataConfFile.outputStream().use { output -> input.copyTo(output) }
             }
         } else {
-            // make sure the user config file is up-to-date
-            GlobalConfigManager.updateUserConfig {
-                try {
-                    migrateConfig(this, it)
-                } catch (e: Throwable) {
-                    logger.error(e) { "Failed to migrate config" }
-                    shutdownApp(ExitCode.ConfigMigrationFailure)
-                }
-
-                this
-            }
+            migrateUserConfig(GlobalConfigManager)
         }
     } catch (e: Exception) {
         logger.error(e) { "Exception while creating initial server.conf" }
@@ -667,4 +674,8 @@ fun applicationSetup() {
         },
         ignoreInitialValue = false,
     )
+
+    if (serverConfig.authMode.value == AuthMode.BASIC_AUTH) {
+        logger.warn { "`server.authMode = BASIC_AUTH` is deprecated, please switch to a different authMode!" }
+    }
 }

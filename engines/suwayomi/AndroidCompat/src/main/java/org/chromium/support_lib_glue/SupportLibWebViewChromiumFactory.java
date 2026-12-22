@@ -16,6 +16,7 @@ import androidx.annotation.VisibleForTesting;
 
 import org.chromium.support_lib_boundary.WebViewProviderFactoryBoundaryInterface;
 import org.chromium.support_lib_boundary.util.BoundaryInterfaceReflectionUtil;
+import org.chromium.support_lib_boundary.util.Features;
 import xyz.nulldev.androidcompat.webkit.DocumentStartScriptProvider;
 
 import java.lang.reflect.InvocationHandler;
@@ -34,7 +35,14 @@ public class SupportLibWebViewChromiumFactory implements WebViewProviderFactoryB
     private final InvocationHandler mCompatConverterAdapter;
     private static final String[] sWebViewSupportedFeatures =
             new String[] {
-                "USER_AGENT_METADATA",
+                Features.USER_AGENT_METADATA,
+                Features.COOKIE_INTERCEPT,
+                Features.JS_INJECTION_IN_FRAME_AND_WORLD,
+                Features.DOCUMENT_START_SCRIPT,
+                Features.WEB_MESSAGE_LISTENER,
+                Features.WEB_MESSAGE_ARRAY_BUFFER,
+                Features.MULTI_PROFILE,
+                Features.CUSTOM_REQUEST_HEADERS,
             };
 
     public SupportLibWebViewChromiumFactory() {
@@ -56,23 +64,16 @@ public class SupportLibWebViewChromiumFactory implements WebViewProviderFactoryB
 
     @Override
     public /* WebViewProvider */ InvocationHandler createWebView(WebView webView) {
+        InvocationHandler chromiumHandler = BoundaryInterfaceReflectionUtil.createInvocationHandlerFor(
+                new SupportLibWebViewChromium(webView));
         return (proxy, method, args) -> {
             if (method.getName().equals("addDocumentStartJavaScript")
                     && webView.getWebViewProvider() instanceof DocumentStartScriptProvider) {
                 return ((DocumentStartScriptProvider) webView.getWebViewProvider())
                         .addDocumentStartJavaScript((String) args[0], (String[]) args[1]);
             }
-            return objectMethod(proxy, method, args);
+            return chromiumHandler.invoke(proxy, method, args);
         };
-    }
-
-    private static Object objectMethod(Object proxy, Method method, Object[] args) {
-        switch (method.getName()) {
-            case "equals": return proxy == args[0];
-            case "hashCode": return System.identityHashCode(proxy);
-            case "toString": return "AndroidCompatWebViewBoundary";
-            default: throw new UnsupportedOperationException(method.getName());
-        }
     }
 
     @Override
