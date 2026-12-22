@@ -1396,7 +1396,7 @@ GET  <server>/api/v1/archive/revisions/<revisionId>/download  Range: bytes=…  
 
 Behavior:
 
-- the route is authenticated like every other API route and identifies the revision by opaque server-side id;
+- the route is limited to the archive owner (the built-in admin) and identifies the revision by opaque server-side id;
 - when direct delivery is enabled it asks the rclone remote for a short-lived signed link (`rclone link`) and answers with a redirect;
 - by default a link is only used when the command reported an expiry the server could read, and that expiry is compared against the configured maximum; a backend that silently ignores the expiry request and answers with a permanent public link is refused rather than exposed;
 - when direct delivery is disabled, or the link is refused, or the signed-link request fails, the server falls back to streaming the verified local copy (staged artifact or mounted archive file) when the fallback setting is on;

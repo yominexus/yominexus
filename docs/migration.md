@@ -8,7 +8,7 @@
 | Suwayomi-WebUI | `webui/` | `175ce71aac3ad015dba5dc1ac5c2010c7042dcc6` |
 | Suwayomi-Server-docker | `deployment/docker/` | `0f31c1be5131aa7ed4a3c592d0db3216e332ca92` |
 
-Import the server as a squashed subtree and the WebUI as a pinned snapshot. Bring over the app image inputs, their license, and the generic deployment stack from the Docker repository. Do not import the private deployment repository, its history, or any local settings, backups, or credentials. Prowl stays an external service.
+The imports keep the full history of each fork. Bring over the app image inputs, their license, and the generic deployment stack from the Docker repository. Do not import the private deployment repository, its history, or any local settings, backups, or credentials. Prowl stays an external service.
 
 Build the bundled WebUI and server JAR from these sources without changing GraphQL or data formats. Validate the clean-checkout build and start it with an empty, isolated application root. Keep the existing stack untouched.
 
