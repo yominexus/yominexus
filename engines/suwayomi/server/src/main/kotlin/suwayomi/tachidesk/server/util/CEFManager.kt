@@ -128,7 +128,8 @@ object CEFManager {
             }
         }
 
-    private fun isStartPending() = embeddedBrowserSkipReason() == null && CefHelper.cefApp.value.let { it.isSuccess && it.getOrNull() == null }
+    private fun isStartPending() =
+        embeddedBrowserSkipReason() == null && CefHelper.cefApp.value.let { it.isSuccess && it.getOrNull() == null }
 
     private fun requestStart() {
         if (!isStartPending()) return
