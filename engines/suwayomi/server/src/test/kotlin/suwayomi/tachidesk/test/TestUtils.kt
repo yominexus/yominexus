@@ -18,6 +18,7 @@ import org.jetbrains.exposed.v1.core.dao.id.IdTable
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.batchInsert
 import org.jetbrains.exposed.v1.jdbc.deleteAll
+import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.insertAndGetId
 import org.jetbrains.exposed.v1.jdbc.selectAll
@@ -128,6 +129,13 @@ fun clearTables(vararg tables: IdTable<*>) {
         for (table in tables) {
             table.deleteAll()
         }
+        // YN -->
+        // createLibraryManga adds these, and other tests count the installed sources
+        if (MangaTable in tables) {
+            SourceTable.deleteWhere { SourceTable.id eq 1L }
+            ExtensionTable.deleteWhere { ExtensionTable.pkgName eq "test.extension" }
+        }
+        // YN <--
     }
 }
 
