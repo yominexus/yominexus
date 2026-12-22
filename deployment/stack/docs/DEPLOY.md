@@ -128,7 +128,7 @@ Compose project at boot.
    readable by Suwayomi; it also seeds `egress-rules/`. Keep both secrets and rule files
    untracked in this generic repository. Changing upstreams later requires a staged cutover.
 
-3. Build Prowl from its source at `v2.0.0-dev.13` or later (context-bound egress and mounted
+3. Build Prowl from its source at `v2.0.0-dev.28` or later (context-bound egress and mounted
    named-egress secret support) as `prowl:local` before starting Compose. This generic template
    does not require access to Prowl's private registry.
    Follow Prowl's Dockerfile for any optional private-font build context. An image already
