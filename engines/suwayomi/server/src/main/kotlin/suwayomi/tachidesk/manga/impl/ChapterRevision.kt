@@ -7,6 +7,7 @@ package suwayomi.tachidesk.manga.impl
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
+import eu.kanade.tachiyomi.source.local.LocalSource
 import eu.kanade.tachiyomi.util.lang.Hash
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -24,6 +25,8 @@ import org.jetbrains.exposed.v1.core.isNull
 import org.jetbrains.exposed.v1.core.less
 import org.jetbrains.exposed.v1.core.lessEq
 import org.jetbrains.exposed.v1.core.neq
+import org.jetbrains.exposed.v1.core.not
+import org.jetbrains.exposed.v1.core.notExists
 import org.jetbrains.exposed.v1.core.notInList
 import org.jetbrains.exposed.v1.core.or
 import org.jetbrains.exposed.v1.core.statements.UpdateStatement
@@ -56,7 +59,9 @@ import suwayomi.tachidesk.manga.model.table.ChapterRevisionRollbackTable
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionSweepItemTable
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionSweepSessionTable
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionTable
+import suwayomi.tachidesk.manga.model.table.ExtensionTable
 import suwayomi.tachidesk.manga.model.table.MangaTable
+import suwayomi.tachidesk.manga.model.table.SourceTable
 import suwayomi.tachidesk.manga.model.table.effectiveAcquisitionPolicy
 import suwayomi.tachidesk.manga.model.table.storedAcquisitionPolicyOverride
 import suwayomi.tachidesk.manga.model.table.toDataClass
@@ -152,6 +157,15 @@ object ChapterRevision {
         setOf(
             ChapterAcquisitionState.PENDING_APPROVAL,
             ChapterAcquisitionState.DISCOVERED,
+        )
+
+    private val suppressedAcquisitionStates =
+        listOf(
+            ChapterAcquisitionState.DISCOVERED,
+            ChapterAcquisitionState.PENDING_APPROVAL,
+            ChapterAcquisitionState.QUEUED,
+            ChapterAcquisitionState.DOWNLOAD_FAILED,
+            ChapterAcquisitionState.VALIDATION_FAILED,
         )
 
     /** States a shutdown may leave behind while a candidate is being acquired. */
@@ -452,6 +466,48 @@ object ChapterRevision {
             // reusing the candidate of an earlier attempt is what makes a retry idempotent, and the
             // unique index on the binding is the database-level backstop for two concurrent attempts
             if (sweepItemCandidateId(sweepItemId) != null) {
+                return@transaction
+            }
+
+            val sourceId = mangaEntry[MangaTable.sourceReference]
+            val installedSource =
+                sourceId == LocalSource.ID ||
+                    SourceTable
+                        .innerJoin(ExtensionTable)
+                        .select(SourceTable.id)
+                        .where { (SourceTable.id eq sourceId) and (ExtensionTable.isInstalled eq true) }
+                        .limit(1)
+                        .any()
+            if (!installedSource) {
+                ChapterRevisionSweep.markItemSkipped(sweepItemId, sweepSessionId, ChapterRevisionSweep.sourceUnavailableReason(), now)
+                return@transaction
+            }
+
+            val chapterKey = chapterKey(sourceId, mangaEntry[MangaTable.url], chapter.url)
+            lockChapterIdentity(chapterKey)
+            val hasActiveBaseline =
+                ChapterRevisionTable
+                    .selectAll()
+                    .where {
+                        (ChapterRevisionTable.activeChapterKey eq chapterKey) and
+                            ChapterRevisionTable.contentHash.isNotNull()
+                    }.limit(1)
+                    .any()
+            if (!hasActiveBaseline) {
+                ChapterRevisionSweep.markItemSkipped(sweepItemId, sweepSessionId, ChapterRevisionSweep.noArchivedBaselineReason(), now)
+                return@transaction
+            }
+
+            val openCandidate =
+                ChapterRevisionTable
+                    .select(ChapterRevisionTable.id)
+                    .where {
+                        (ChapterRevisionTable.chapterKey eq chapterKey) and
+                            (ChapterRevisionTable.disposition eq ChapterRevisionDisposition.CANDIDATE.name)
+                    }.limit(1)
+                    .any()
+            if (openCandidate) {
+                ChapterRevisionSweep.markItemSkipped(sweepItemId, sweepSessionId, ChapterRevisionSweep.openSweepCandidateReason(), now)
                 return@transaction
             }
 
@@ -935,7 +991,7 @@ object ChapterRevision {
         transaction {
             ChapterRevisionTable
                 .selectAll()
-                .where { candidateCondition(ChapterAcquisitionState.PENDING_APPROVAL) }
+                .where { candidateCondition(ChapterAcquisitionState.PENDING_APPROVAL) and not(suppressedAcquisitionCondition()) }
                 .orderBy(
                     ChapterRevisionTable.discoveredAt to SortOrder.ASC,
                     ChapterRevisionTable.id to SortOrder.ASC,
@@ -951,7 +1007,7 @@ object ChapterRevision {
         transaction {
             ChapterRevisionTable
                 .selectAll()
-                .where { candidateCondition(ChapterAcquisitionState.QUEUED) }
+                .where { candidateCondition(ChapterAcquisitionState.QUEUED) and not(suppressedAcquisitionCondition()) }
                 .orderBy(
                     ChapterRevisionTable.updatedAt to SortOrder.ASC,
                     ChapterRevisionTable.id to SortOrder.ASC,
@@ -968,7 +1024,7 @@ object ChapterRevision {
         ids: List<Int>,
         now: Long = Instant.now().epochSecond,
     ): List<ChapterRevisionDataClass> =
-        transition(ids, approvableStates.toList()) { update ->
+        transition(ids, approvableStates.toList(), filterSuppressed = true) { update ->
             update[ChapterRevisionTable.acquisitionState] = ChapterAcquisitionState.QUEUED.name
             update[ChapterRevisionTable.approvedAt] = now
             update[ChapterRevisionTable.updatedAt] = now
@@ -983,7 +1039,7 @@ object ChapterRevision {
         now: Long = Instant.now().epochSecond,
         beforeCommit: (List<ChapterRevisionDataClass>) -> Unit = {},
     ): List<ChapterRevisionDataClass> =
-        transition(ids, retryableStates, beforeCommit) { update ->
+        transition(ids, retryableStates, beforeCommit, filterSuppressed = true) { update ->
             update[ChapterRevisionTable.acquisitionState] = ChapterAcquisitionState.QUEUED.name
             update[ChapterRevisionTable.updatedAt] = now
         }
@@ -999,7 +1055,7 @@ object ChapterRevision {
             val queued =
                 ChapterRevisionTable
                     .selectAll()
-                    .where { candidateCondition(ChapterAcquisitionState.QUEUED) }
+                    .where { candidateCondition(ChapterAcquisitionState.QUEUED) and not(suppressedAcquisitionCondition()) }
                     .orderBy(ChapterRevisionTable.updatedAt to SortOrder.ASC, ChapterRevisionTable.id to SortOrder.ASC)
                     .forUpdate()
                     .limit(1)
@@ -2644,6 +2700,7 @@ object ChapterRevision {
         ids: List<Int>,
         states: List<ChapterAcquisitionState>,
         beforeCommit: (List<ChapterRevisionDataClass>) -> Unit = {},
+        filterSuppressed: Boolean = false,
         applyTransition: (UpdateStatement) -> Unit,
     ): List<ChapterRevisionDataClass> {
         if (ids.isEmpty()) {
@@ -2651,7 +2708,10 @@ object ChapterRevision {
         }
 
         return transaction {
-            val condition = selectedCandidatesCondition(ids, states)
+            val condition =
+                selectedCandidatesCondition(ids, states).let { selected ->
+                    if (filterSuppressed) selected and not(suppressedAcquisitionCondition()) else selected
+                }
 
             // Lock the selected rows in a stable id order before transitioning so concurrent
             // approve/reject/retry requests serialize instead of overwriting each other. The
@@ -2679,6 +2739,32 @@ object ChapterRevision {
             beforeCommit(transitioned)
             transitioned
         }
+    }
+
+    internal fun suppressedAcquisitionCondition(): Op<Boolean> {
+        val notInLibrary =
+            notExists(
+                MangaTable
+                    .select(MangaTable.id)
+                    .where { (MangaTable.id eq ChapterRevisionTable.manga) and (MangaTable.inLibrary eq true) },
+            )
+        val sourceNotInstalled =
+            notExists(
+                SourceTable
+                    .innerJoin(ExtensionTable)
+                    .select(SourceTable.id)
+                    .where {
+                        (SourceTable.id eq ChapterRevisionTable.sourceId) and
+                            (ExtensionTable.isInstalled eq true)
+                    },
+            )
+        val unavailable =
+            notInLibrary or
+                (ChapterRevisionTable.sourceId.isNull()) or
+                ((ChapterRevisionTable.sourceId neq LocalSource.ID) and sourceNotInstalled)
+        return (ChapterRevisionTable.disposition eq ChapterRevisionDisposition.CANDIDATE.name) and
+            (ChapterRevisionTable.acquisitionState inList suppressedAcquisitionStates.map { it.name }) and
+            unavailable
     }
 
     private fun candidateCondition(state: ChapterAcquisitionState): Op<Boolean> =

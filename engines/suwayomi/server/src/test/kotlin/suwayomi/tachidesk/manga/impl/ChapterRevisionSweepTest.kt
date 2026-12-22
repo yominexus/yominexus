@@ -77,6 +77,17 @@ class ChapterRevisionSweepTest : ApplicationTest() {
         transaction { exec("DELETE FROM chapterrevisionsweepschedule") }
     }
 
+    private fun createSweepManga(
+        title: String,
+        chapters: Int = 1,
+    ): Int =
+        createLibraryManga(title).also { mangaId ->
+            transaction {
+                MangaTable.update({ MangaTable.id eq mangaId }) { it[sourceReference] = 0L }
+            }
+            if (chapters > 0) createChapters(mangaId, chapters, read = false)
+        }
+
     private fun setPolicy(
         mangaId: Int,
         policy: MangaAcquisitionPolicy,
@@ -176,7 +187,7 @@ class ChapterRevisionSweepTest : ApplicationTest() {
 
     @Test
     fun `a due tick starts one scheduled run and advances the due time by one interval`() {
-        createLibraryManga("SWEEP_TICK").also { createChapters(it, 12, read = false) }
+        createSweepManga("SWEEP_TICK", 12)
         ChapterRevisionSweep.ensureSchedule(HALF_HOUR, now = BASE_NOW)
 
         val outcome = ChapterRevisionSweep.runScheduledTick(HALF_HOUR, 300, 10, now = BASE_NOW + HALF_HOUR)
@@ -221,7 +232,7 @@ class ChapterRevisionSweepTest : ApplicationTest() {
 
     @Test
     fun `a failed scheduled occurrence leaves the due instant retryable and no run behind`() {
-        createLibraryManga("SWEEP_TICK_FAULT").also { createChapters(it, 3, read = false) }
+        createSweepManga("SWEEP_TICK_FAULT", 3)
         ChapterRevisionSweep.ensureSchedule(HALF_HOUR, now = BASE_NOW)
 
         // the fault is injected exactly between claiming the occurrence and recording it, which is the
@@ -251,7 +262,7 @@ class ChapterRevisionSweepTest : ApplicationTest() {
 
     @Test
     fun `a failed scheduled start is retried at its persisted backoff instead of every second`() {
-        createLibraryManga("SWEEP_TICK_BACKOFF").also { createChapters(it, 3, read = false) }
+        createSweepManga("SWEEP_TICK_BACKOFF", 3)
         ChapterRevisionSweep.ensureSchedule(HALF_HOUR, now = BASE_NOW)
         val dueAt = BASE_NOW + HALF_HOUR
         val backoff = 300L
@@ -308,7 +319,7 @@ class ChapterRevisionSweepTest : ApplicationTest() {
 
     @Test
     fun `concurrent scheduled ticks claim the occurrence at most once`() {
-        createLibraryManga("SWEEP_TICK_RACE").also { createChapters(it, 3, read = false) }
+        createSweepManga("SWEEP_TICK_RACE", 3)
         ChapterRevisionSweep.ensureSchedule(HALF_HOUR, now = BASE_NOW)
 
         val gate = CountDownLatch(1)
@@ -343,7 +354,7 @@ class ChapterRevisionSweepTest : ApplicationTest() {
     @Test
     fun `a due tick with nothing to sweep still completes the occurrence`() {
         // a tracked series with no chapters for the sweep to select
-        createLibraryManga("SWEEP_TICK_EMPTY")
+        createSweepManga("SWEEP_TICK_EMPTY", 0)
         ChapterRevisionSweep.ensureSchedule(HALF_HOUR, now = BASE_NOW)
 
         assertEquals(
@@ -363,7 +374,7 @@ class ChapterRevisionSweepTest : ApplicationTest() {
 
     @Test
     fun `a full sweep selects the whole history while a recent sweep selects the newest chapters`() {
-        createLibraryManga("SWEEP_SELECTION").also { createChapters(it, 12, read = false) }
+        createSweepManga("SWEEP_SELECTION", 12)
 
         val recent = startSweep(ChapterRevisionSweepKind.MANUAL_RECENT, newestPerSeries = 10)
         assertEquals(10, ChapterRevisionSweep.progress(recent.id).total)
@@ -377,8 +388,8 @@ class ChapterRevisionSweepTest : ApplicationTest() {
 
     @Test
     fun `a second active sweep is refused and an unknown subset is reported`() {
-        createLibraryManga("SWEEP_CONFLICT").also { createChapters(it, 1, read = false) }
-        val emptyMangaId = createLibraryManga("SWEEP_CONFLICT_EMPTY")
+        createSweepManga("SWEEP_CONFLICT")
+        val emptyMangaId = createSweepManga("SWEEP_CONFLICT_EMPTY", 0)
         val session = startSweep()
 
         assertEquals(
@@ -408,7 +419,7 @@ class ChapterRevisionSweepTest : ApplicationTest() {
 
     @Test
     fun `a paused series is skipped and records no candidate at all`() {
-        val mangaId = createLibraryManga("SWEEP_PAUSED").also { createChapters(it, 1, read = false) }
+        val mangaId = createSweepManga("SWEEP_PAUSED")
         setPolicy(mangaId, MangaAcquisitionPolicy.PAUSED)
 
         startSweep()
@@ -426,7 +437,7 @@ class ChapterRevisionSweepTest : ApplicationTest() {
 
     @Test
     fun `a cancelled run neither records a candidate nor lets a claimed chapter write one`() {
-        val mangaId = createLibraryManga("SWEEP_CANCEL").also { createChapters(it, 1, read = false) }
+        val mangaId = createSweepManga("SWEEP_CANCEL")
         setPolicy(mangaId, MangaAcquisitionPolicy.AUTO)
 
         val session = startSweep()
@@ -446,7 +457,7 @@ class ChapterRevisionSweepTest : ApplicationTest() {
 
     @Test
     fun `a cancel that commits between the claim and the candidate insert records nothing`() {
-        val mangaId = createLibraryManga("SWEEP_CANCEL_RACE").also { createChapters(it, 1, read = false) }
+        val mangaId = createSweepManga("SWEEP_CANCEL_RACE")
         setPolicy(mangaId, MangaAcquisitionPolicy.AUTO)
 
         val session = startSweep()
@@ -497,10 +508,12 @@ class ChapterRevisionSweepTest : ApplicationTest() {
 
     @Test
     fun `a newly recorded candidate owes a comparison that a legacy row never does`() {
-        val mangaId = createLibraryManga("SWEEP_COMPARISON_STATE").also { createChapters(it, 1, read = false) }
+        val mangaId = createSweepManga("SWEEP_COMPARISON_STATE")
         setPolicy(mangaId, MangaAcquisitionPolicy.AUTO)
 
-        assertEquals(ChapterRevisionComparisonState.PENDING, ChapterRevision.getRevision(seedCandidate(mangaId))!!.comparisonState)
+        val baselineId = seedCandidate(mangaId)
+        assertEquals(ChapterRevisionComparisonState.PENDING, ChapterRevision.getRevision(baselineId)!!.comparisonState)
+        makeActiveBaseline(baselineId, "a".repeat(64))
 
         // a sweep records an ordinary candidate, so it owes its comparison too
         val session = startSweep()
@@ -517,7 +530,7 @@ class ChapterRevisionSweepTest : ApplicationTest() {
 
     @Test
     fun `recovery requeues an interrupted chapter after its retry delay without resetting attempts`() {
-        createLibraryManga("SWEEP_RECOVERY").also { createChapters(it, 1, read = false) }
+        createSweepManga("SWEEP_RECOVERY")
         startSweep()
 
         val claim = claim()
@@ -534,7 +547,7 @@ class ChapterRevisionSweepTest : ApplicationTest() {
 
     @Test
     fun `exhausting the attempts fails the chapter instead of retrying it forever`() {
-        createLibraryManga("SWEEP_EXHAUSTED").also { createChapters(it, 1, read = false) }
+        createSweepManga("SWEEP_EXHAUSTED")
 
         val previous = serverConfig.chapterRevisionSweepMaxAttempts.value
         serverConfig.chapterRevisionSweepMaxAttempts.value = 1
@@ -567,9 +580,91 @@ class ChapterRevisionSweepTest : ApplicationTest() {
     // ------------------------------------------------------------------------------------------
 
     @Test
-    fun `retrying one item reuses its candidate while another sweep records its own`() {
-        val mangaId = createLibraryManga("SWEEP_IDENTITY").also { createChapters(it, 1, read = false) }
+    fun `a chapter whose source is not installed is skipped without retries`() {
+        val mangaId = createSweepManga("SWEEP_NO_SOURCE")
         setPolicy(mangaId, MangaAcquisitionPolicy.AUTO)
+        transaction {
+            MangaTable.update({ MangaTable.id eq mangaId }) { it[sourceReference] = 987654321L }
+        }
+
+        startSweep()
+        val claim = claim()
+        processAndSettle(claim)
+
+        assertEquals(0, revisionCount(mangaId))
+        assertEquals(ChapterRevisionSweepItemState.SKIPPED, itemOf(claim.item.id).state)
+        assertEquals(ChapterRevisionSweep.sourceUnavailableReason(), itemOf(claim.item.id).lastError)
+        assertEquals(1, itemOf(claim.item.id).attempts)
+    }
+
+    @Test
+    fun `a chapter without an archived baseline is skipped without a candidate`() {
+        val mangaId = createSweepManga("SWEEP_NO_ARCHIVED_BASELINE")
+        setPolicy(mangaId, MangaAcquisitionPolicy.AUTO)
+
+        startSweep()
+        val claim = claim()
+        val outcome = processAndSettle(claim)
+
+        assertTrue(outcome is ChapterRevisionSweepOutcome.Completed)
+        assertEquals(0, revisionCount(mangaId))
+        assertEquals(ChapterRevisionSweepItemState.SKIPPED, itemOf(claim.item.id).state)
+        assertEquals(ChapterRevisionSweep.noArchivedBaselineReason(), itemOf(claim.item.id).lastError)
+        assertNull(ChapterRevisionSweep.getActiveSession())
+    }
+
+    @Test
+    fun `a manual sweep skips a chapter with a still-waiting candidate`() {
+        val mangaId = createSweepManga("SWEEP_OPEN_MANUAL")
+        setPolicy(mangaId, MangaAcquisitionPolicy.MANUAL)
+        makeActiveBaseline(seedCandidate(mangaId), "baseline")
+
+        val first = startSweep()
+        val firstClaim = claim()
+        assertEquals(1, (processAndSettle(firstClaim) as ChapterRevisionSweepOutcome.Completed).candidateCount)
+        assertEquals(ChapterAcquisitionState.PENDING_APPROVAL, revisionsOf(mangaId).maxByOrNull { it.id }!!.acquisitionState)
+        ChapterRevisionSweep.cancel(first.id)
+
+        startSweep()
+        val secondClaim = claim()
+        processAndSettle(secondClaim)
+
+        assertEquals(ChapterRevisionSweepItemState.SKIPPED, itemOf(secondClaim.item.id).state)
+        assertEquals(ChapterRevisionSweep.openSweepCandidateReason(), itemOf(secondClaim.item.id).lastError)
+        assertEquals(2, revisionCount(mangaId))
+    }
+
+    @Test
+    fun `a rejected candidate does not block a later sweep when an archived baseline exists`() {
+        val mangaId = createSweepManga("SWEEP_REJECTED")
+        setPolicy(mangaId, MangaAcquisitionPolicy.AUTO)
+        val baselineId = seedCandidate(mangaId)
+        makeActiveBaseline(baselineId, "baseline")
+        val first = startSweep()
+        val firstClaim = claim()
+        processAndSettle(firstClaim)
+        val rejectedId = revisionsOf(mangaId).maxByOrNull { it.id }!!.id
+        transaction {
+            ChapterRevisionTable.update({ ChapterRevisionTable.id eq rejectedId }) {
+                it[disposition] = ChapterRevisionDisposition.REJECTED.name
+            }
+        }
+        ChapterRevisionSweep.cancel(first.id)
+
+        startSweep()
+        val claim = claim()
+        val outcome = processAndSettle(claim)
+
+        assertEquals(1, (outcome as ChapterRevisionSweepOutcome.Completed).candidateCount)
+        assertEquals(3, revisionCount(mangaId))
+        assertEquals(ChapterRevisionSweepItemState.COMPLETE, itemOf(claim.item.id).state)
+    }
+
+    @Test
+    fun `retrying one item reuses its candidate while a later sweep skips the open candidate`() {
+        val mangaId = createSweepManga("SWEEP_IDENTITY")
+        setPolicy(mangaId, MangaAcquisitionPolicy.AUTO)
+        makeActiveBaseline(seedCandidate(mangaId), "baseline")
 
         val first = startSweep()
 
@@ -581,7 +676,7 @@ class ChapterRevisionSweepTest : ApplicationTest() {
         ChapterRevisionSweep.failItem(claimed, RuntimeException("source outage"), now = BASE_NOW)
 
         val itemId = claimed.item.id
-        val firstCandidate = revisionsOf(mangaId).single()
+        val firstCandidate = revisionsOf(mangaId).maxByOrNull { it.id }!!
         assertEquals(itemId, firstCandidate.sweepItemId)
         assertEquals(ChapterAcquisitionState.QUEUED, firstCandidate.acquisitionState)
 
@@ -590,14 +685,18 @@ class ChapterRevisionSweepTest : ApplicationTest() {
         assertEquals(itemId, retried.item.id)
         val again = processAndSettle(retried)
         assertEquals(1, (again as ChapterRevisionSweepOutcome.Completed).candidateCount)
-        assertEquals(1, revisionCount(mangaId), "a retried item must reuse the candidate it already owns")
-        assertEquals(firstCandidate.id, revisionsOf(mangaId).single().id)
+        assertEquals(2, revisionCount(mangaId), "a retried item must reuse the candidate it already owns")
+        assertEquals(firstCandidate.id, revisionsOf(mangaId).maxByOrNull { it.id }!!.id)
 
-        // a later sweep of the same unchanged chapter is its own re-check, so it records its own revision
+        // a later sweep must not add a duplicate while the original candidate is still open
         ChapterRevisionSweep.cancel(first.id)
         val second = startSweep()
-        assertEquals(1, sweepOnce(mangaId, second))
-        assertEquals(2, revisionCount(mangaId), "a different sweep must record a distinct candidate")
+        val secondClaim = claim()
+        val secondOutcome = processAndSettle(secondClaim)
+        assertTrue(secondOutcome is ChapterRevisionSweepOutcome.Completed)
+        assertEquals(ChapterRevisionSweepItemState.SKIPPED, itemOf(secondClaim.item.id).state)
+        assertEquals(ChapterRevisionSweep.openSweepCandidateReason(), itemOf(secondClaim.item.id).lastError)
+        assertEquals(2, revisionCount(mangaId), "a skipped later sweep must not record another candidate")
     }
 
     // ------------------------------------------------------------------------------------------
@@ -654,7 +753,7 @@ class ChapterRevisionSweepTest : ApplicationTest() {
 
     @Test
     fun `an exact match becomes terminal and is never archiveable`() {
-        val mangaId = createLibraryManga("SWEEP_EXACT").also { createChapters(it, 1, read = false) }
+        val mangaId = createSweepManga("SWEEP_EXACT")
         setPolicy(mangaId, MangaAcquisitionPolicy.AUTO)
 
         val contentHash = "a".repeat(64)
@@ -709,7 +808,7 @@ class ChapterRevisionSweepTest : ApplicationTest() {
 
     @Test
     fun `different content keeps the revision and it continues into the archive`() {
-        val mangaId = createLibraryManga("SWEEP_CHANGED").also { createChapters(it, 1, read = false) }
+        val mangaId = createSweepManga("SWEEP_CHANGED")
         setPolicy(mangaId, MangaAcquisitionPolicy.AUTO)
 
         makeActiveBaseline(seedCandidate(mangaId), "a".repeat(64))
@@ -743,7 +842,7 @@ class ChapterRevisionSweepTest : ApplicationTest() {
 
     @Test
     fun `a chapter without an active revision simply proceeds`() {
-        val mangaId = createLibraryManga("SWEEP_NO_BASELINE").also { createChapters(it, 1, read = false) }
+        val mangaId = createSweepManga("SWEEP_NO_BASELINE")
         setPolicy(mangaId, MangaAcquisitionPolicy.AUTO)
 
         val candidate = seedCandidate(mangaId)
@@ -761,7 +860,7 @@ class ChapterRevisionSweepTest : ApplicationTest() {
 
     @Test
     fun `a revision that is no longer validating cannot be classified`() {
-        val mangaId = createLibraryManga("SWEEP_FENCE").also { createChapters(it, 1, read = false) }
+        val mangaId = createSweepManga("SWEEP_FENCE")
         setPolicy(mangaId, MangaAcquisitionPolicy.AUTO)
 
         // the row is still queued, so a classification racing a cancel or a retry is fenced out
@@ -773,7 +872,7 @@ class ChapterRevisionSweepTest : ApplicationTest() {
 
     @Test
     fun `two classifications of one chapter identity serialize on the correct baseline`() {
-        val mangaId = createLibraryManga("SWEEP_CONCURRENT").also { createChapters(it, 1, read = false) }
+        val mangaId = createSweepManga("SWEEP_CONCURRENT")
         setPolicy(mangaId, MangaAcquisitionPolicy.AUTO)
 
         // the archived revision both candidates have to be compared against
@@ -781,12 +880,10 @@ class ChapterRevisionSweepTest : ApplicationTest() {
         val baselineHash = "a".repeat(64)
         makeActiveBaseline(baseline, baselineHash)
 
-        // a second sweep of the same chapter records its own candidate instead of reusing the first
-        val first = startSweep()
-        assertEquals(1, sweepOnce(mangaId, first))
-        ChapterRevisionSweep.cancel(first.id)
-        val second = startSweep()
-        assertEquals(1, sweepOnce(mangaId, second))
+        // a sweep and an ordinary discovery of changed metadata can both have a candidate open
+        assertEquals(1, sweepOnce(mangaId, startSweep()))
+        transaction { ChapterTable.update({ ChapterTable.manga eq mangaId }) { it[name] = "Renamed" } }
+        seedCandidate(mangaId)
 
         val candidates = revisionsOf(mangaId).filter { it.id != baseline }
         assertEquals(2, candidates.size)
@@ -866,7 +963,7 @@ class ChapterRevisionSweepTest : ApplicationTest() {
 
     @Test
     fun `a deferred staging cleanup never spins on itself and never starves the next revision`() {
-        val mangaId = createLibraryManga("SWEEP_CLEANUP_DEFER").also { createChapters(it, 2, read = false) }
+        val mangaId = createSweepManga("SWEEP_CLEANUP_DEFER", 2)
         setPolicy(mangaId, MangaAcquisitionPolicy.AUTO)
 
         // every chapter already has an archived revision, so the sweep's copies turn out unchanged
@@ -941,7 +1038,7 @@ class ChapterRevisionSweepTest : ApplicationTest() {
 
     @Test
     fun `an unchanged revision schedules its cleanup and a successful removal clears the schedule`() {
-        val mangaId = createLibraryManga("SWEEP_CLEANUP_SCHEDULE").also { createChapters(it, 1, read = false) }
+        val mangaId = createSweepManga("SWEEP_CLEANUP_SCHEDULE")
         setPolicy(mangaId, MangaAcquisitionPolicy.AUTO)
 
         val contentHash = "a".repeat(64)
@@ -971,7 +1068,7 @@ class ChapterRevisionSweepTest : ApplicationTest() {
 
     @Test
     fun `a failed cleanup retries at its persisted instant instead of hot-looping`() {
-        val mangaId = createLibraryManga("SWEEP_CLEANUP_RETRY").also { createChapters(it, 2, read = false) }
+        val mangaId = createSweepManga("SWEEP_CLEANUP_RETRY", 2)
         setPolicy(mangaId, MangaAcquisitionPolicy.AUTO)
 
         // every chapter already has an archived revision, so the sweep's copies turn out unchanged
@@ -1064,7 +1161,7 @@ class ChapterRevisionSweepTest : ApplicationTest() {
 
     @Test
     fun `the session listing paginates and the scheduler cannot be driven by a client`() {
-        createLibraryManga("SWEEP_GRAPHQL").also { createChapters(it, 1, read = false) }
+        createSweepManga("SWEEP_GRAPHQL")
 
         startSweep().also { ChapterRevisionSweep.cancel(it.id) }
         startSweep()

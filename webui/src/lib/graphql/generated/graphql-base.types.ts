@@ -4278,6 +4278,7 @@ export type QueryChapterRevisionsArgs = {
     discoveryReason?: InputMaybe<ChapterRevisionDiscoveryReason>;
     disposition?: InputMaybe<ChapterRevisionDisposition>;
     first?: InputMaybe<Scalars['Int']['input']>;
+    hideSuppressedAcquisition?: InputMaybe<Scalars['Boolean']['input']>;
     last?: InputMaybe<Scalars['Int']['input']>;
     offset?: InputMaybe<Scalars['Int']['input']>;
     order?: InputMaybe<Array<ChapterRevisionOrderInput>>;

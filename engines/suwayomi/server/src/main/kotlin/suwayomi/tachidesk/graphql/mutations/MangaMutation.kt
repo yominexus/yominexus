@@ -25,6 +25,7 @@ import suwayomi.tachidesk.graphql.types.MangaMetaType
 import suwayomi.tachidesk.graphql.types.MangaType
 import suwayomi.tachidesk.graphql.types.MetaInput
 import suwayomi.tachidesk.manga.impl.ChapterRevision
+import suwayomi.tachidesk.manga.impl.ChapterRevisionAcquisitionExecutor
 import suwayomi.tachidesk.manga.impl.ChapterRevisionRetentionExecutor
 import suwayomi.tachidesk.manga.impl.Library
 import suwayomi.tachidesk.manga.impl.Manga
@@ -132,6 +133,9 @@ class MangaMutation {
             }
             // YN <--
         }.apply {
+            // YN -->
+            if (patch.inLibrary == true) ChapterRevisionAcquisitionExecutor.notifyWorkAvailable()
+            // YN <--
             if (patch.inLibrary != null) {
                 transaction {
                     // try to initialize uninitialized in library manga to ensure that the expected data is available (chapter list, metadata, ...)

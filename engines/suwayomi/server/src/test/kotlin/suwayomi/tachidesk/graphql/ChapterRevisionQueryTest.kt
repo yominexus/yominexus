@@ -8,6 +8,8 @@ package suwayomi.tachidesk.graphql
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.jdbc.deleteWhere
+import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
@@ -15,11 +17,13 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import suwayomi.tachidesk.graphql.queries.ChapterRevisionQuery
 import suwayomi.tachidesk.manga.impl.ChapterRevision
+import suwayomi.tachidesk.manga.model.dataclass.ChapterAcquisitionState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterArchiveState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterDataClass
 import suwayomi.tachidesk.manga.model.dataclass.ChapterPublicationState
@@ -28,7 +32,9 @@ import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDisposition
 import suwayomi.tachidesk.manga.model.dataclass.MangaAcquisitionPolicy
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionTable
 import suwayomi.tachidesk.manga.model.table.ChapterTable
+import suwayomi.tachidesk.manga.model.table.ExtensionTable
 import suwayomi.tachidesk.manga.model.table.MangaTable
+import suwayomi.tachidesk.manga.model.table.SourceTable
 import suwayomi.tachidesk.manga.model.table.toDataClass
 import suwayomi.tachidesk.test.ApplicationTest
 import suwayomi.tachidesk.test.clearTables
@@ -339,8 +345,113 @@ class ChapterRevisionQueryTest : ApplicationTest() {
         assertEquals(4, query.chapterRevisions(disposition = ChapterRevisionDisposition.CANDIDATE).totalCount)
     }
 
+    @Test
+    fun `approval backlog filters library source and extension availability with matching counts`() {
+        val ids = seedStateIdentity("REVISION_SUPPRESSION_AVAILABILITY")
+        val source = transaction { SourceTable.selectAll().where { SourceTable.id eq 1L }.single() }
+        val extensionId = source[SourceTable.extension].value
+
+        transaction {
+            MangaTable.update({ MangaTable.id eq ChapterRevision.getRevision(ids.first())!!.mangaId!! }) {
+                it[MangaTable.inLibrary] = false
+            }
+        }
+        assertTrue(query.approvalBacklog(first = 1).nodes.isEmpty())
+        assertEquals(0, query.approvalBacklog(first = 1).totalCount)
+
+        transaction {
+            MangaTable.update({ MangaTable.id eq ChapterRevision.getRevision(ids.first())!!.mangaId!! }) {
+                it[MangaTable.inLibrary] = true
+            }
+            ExtensionTable.update({ ExtensionTable.id eq extensionId }) { it[ExtensionTable.isInstalled] = false }
+        }
+        assertTrue(query.approvalBacklog(first = 1).nodes.isEmpty())
+
+        transaction {
+            ExtensionTable.update({ ExtensionTable.id eq extensionId }) { it[ExtensionTable.isInstalled] = true }
+            SourceTable.deleteWhere { SourceTable.id eq 1L }
+        }
+        assertTrue(query.approvalBacklog(first = 1).nodes.isEmpty())
+
+        transaction {
+            SourceTable.insert {
+                it[SourceTable.id] = source[SourceTable.id]
+                it[SourceTable.name] = source[SourceTable.name]
+                it[SourceTable.lang] = source[SourceTable.lang]
+                it[SourceTable.extension] = source[SourceTable.extension]
+                it[SourceTable.contentWarning] = source[SourceTable.contentWarning]
+            }
+        }
+        val restored = query.approvalBacklog(first = 1)
+        assertEquals(ids, query.approvalBacklog().nodes.map { it.id })
+        assertEquals(ids.size, restored.totalCount)
+    }
+
+    @Test
+    fun `deleted manga suppresses its rows and local source remains installed`() {
+        val ids = seedStateIdentity("REVISION_SUPPRESSION_DELETED")
+        val mangaId = ChapterRevision.getRevision(ids.first())!!.mangaId!!
+        transaction { MangaTable.deleteWhere { MangaTable.id eq mangaId } }
+        assertTrue(query.approvalBacklog().nodes.isEmpty())
+
+        val localManga = createLibraryManga("REVISION_LOCAL_SOURCE").also { createChapters(it, 1, read = false) }
+        transaction { MangaTable.update({ MangaTable.id eq localManga }) { it[sourceReference] = 0L } }
+        val chapter =
+            transaction {
+                ChapterTable
+                    .selectAll()
+                    .where { ChapterTable.manga eq localManga }
+                    .single()
+                    .let(ChapterTable::toDataClass)
+            }
+        val localRevision = createRevision(localManga, chapter, "local", 4000L)
+        assertTrue(query.chapterRevisions(hideSuppressedAcquisition = true).nodes.any { it.id == localRevision })
+    }
+
+    @Test
+    fun `suppressed queued work is not claimed while downloaded work remains visible`() {
+        val ids = seedStateIdentity("REVISION_SUPPRESSION_QUEUED")
+        val queuedId = ids.first()
+        ChapterRevision.approve(listOf(queuedId))
+        val source = transaction { SourceTable.selectAll().where { SourceTable.id eq 1L }.single() }
+        transaction {
+            ExtensionTable.update({ ExtensionTable.id eq source[SourceTable.extension].value }) {
+                it[ExtensionTable.isInstalled] = false
+            }
+        }
+
+        assertTrue(query.queuedBacklog().nodes.none { it.id == queuedId })
+        assertNull(ChapterRevision.claimNextQueued())
+
+        transaction {
+            ChapterRevisionTable.update({ ChapterRevisionTable.id eq queuedId }) {
+                it[ChapterRevisionTable.acquisitionState] = ChapterAcquisitionState.DOWNLOADED_LOCAL.name
+            }
+            ChapterRevisionTable.update({ ChapterRevisionTable.id eq ids[1] }) {
+                it[ChapterRevisionTable.acquisitionState] = ChapterAcquisitionState.COMPLETE.name
+                it[ChapterRevisionTable.archiveState] = ChapterArchiveState.REMOTE_CONFIRMED.name
+            }
+        }
+        assertTrue(query.chapterRevisions(hideSuppressedAcquisition = true).nodes.any { it.id == queuedId })
+        assertTrue(
+            query
+                .chapterRevisions(
+                    hideSuppressedAcquisition = true,
+                    acquisitionState = ChapterAcquisitionState.COMPLETE,
+                    archiveState = ChapterArchiveState.REMOTE_CONFIRMED,
+                ).nodes
+                .any { it.id == ids[1] },
+        )
+        transaction {
+            ExtensionTable.update({ ExtensionTable.id eq source[SourceTable.extension].value }) {
+                it[ExtensionTable.isInstalled] = true
+            }
+        }
+    }
+
     @AfterEach
     fun tearDown() {
+        transaction { ExtensionTable.update({ ExtensionTable.isInstalled eq false }) { it[ExtensionTable.isInstalled] = true } }
         clearTables(ChapterRevisionTable, ChapterTable, MangaTable)
     }
 }

@@ -18,6 +18,7 @@ import org.jetbrains.exposed.v1.core.greater
 import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.core.isNotNull
 import org.jetbrains.exposed.v1.core.less
+import org.jetbrains.exposed.v1.core.not
 import org.jetbrains.exposed.v1.jdbc.andWhere
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
@@ -120,6 +121,7 @@ class ChapterRevisionQuery {
         retentionState: ChapterRetentionState? = null,
         discoveryReason: ChapterRevisionDiscoveryReason? = null,
         signalConfidence: ChapterRevisionSignalConfidence? = null,
+        hideSuppressedAcquisition: Boolean? = null,
         order: List<ChapterRevisionOrder>? = null,
         before: Cursor? = null,
         after: Cursor? = null,
@@ -139,6 +141,7 @@ class ChapterRevisionQuery {
                     retentionState = retentionState,
                     discoveryReason = discoveryReason,
                     signalConfidence = signalConfidence,
+                    hideSuppressedAcquisition = hideSuppressedAcquisition == true,
                 ),
             order = order,
             before = before,
@@ -164,6 +167,7 @@ class ChapterRevisionQuery {
                 buildCondition(
                     disposition = ChapterRevisionDisposition.CANDIDATE,
                     acquisitionState = ChapterAcquisitionState.PENDING_APPROVAL,
+                    hideSuppressedAcquisition = true,
                 ),
             order = order,
             before = before,
@@ -193,6 +197,7 @@ class ChapterRevisionQuery {
                 buildCondition(
                     disposition = ChapterRevisionDisposition.CANDIDATE,
                     acquisitionState = ChapterAcquisitionState.QUEUED,
+                    hideSuppressedAcquisition = true,
                 ),
             order = order,
             before = before,
@@ -485,6 +490,7 @@ class ChapterRevisionQuery {
         retentionState: ChapterRetentionState? = null,
         discoveryReason: ChapterRevisionDiscoveryReason? = null,
         signalConfidence: ChapterRevisionSignalConfidence? = null,
+        hideSuppressedAcquisition: Boolean = false,
     ): Op<Boolean>? =
         listOfNotNull(
             chapterId?.let { ChapterRevisionTable.chapter eq it },
@@ -496,6 +502,7 @@ class ChapterRevisionQuery {
             retentionState?.let { ChapterRevisionTable.retentionState eq it.name },
             discoveryReason?.let { ChapterRevisionTable.discoveryReason eq it.name },
             signalConfidence?.let { ChapterRevisionTable.signalConfidence eq it.name },
+            ChapterRevision.suppressedAcquisitionCondition().takeIf { hideSuppressedAcquisition }?.let(::not),
         ).reduceOrNull { acc, op -> acc and op }
 }
 

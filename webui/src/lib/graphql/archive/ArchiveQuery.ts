@@ -57,10 +57,18 @@ export const GET_ARCHIVE_OVERVIEW = gql`
         downloadingRevisions: chapterRevisions(acquisitionState: DOWNLOADING, first: 1) {
             totalCount
         }
-        failedDownloads: chapterRevisions(acquisitionState: DOWNLOAD_FAILED, first: 1) {
+        failedDownloads: chapterRevisions(
+            acquisitionState: DOWNLOAD_FAILED
+            hideSuppressedAcquisition: true
+            first: 1
+        ) {
             totalCount
         }
-        failedValidations: chapterRevisions(acquisitionState: VALIDATION_FAILED, first: 1) {
+        failedValidations: chapterRevisions(
+            acquisitionState: VALIDATION_FAILED
+            hideSuppressedAcquisition: true
+            first: 1
+        ) {
             totalCount
         }
         publicationBacklog(first: 1) {
@@ -126,6 +134,7 @@ export const GET_ARCHIVE_QUEUE = gql`
             archiveState: $archiveState
             publicationState: $publicationState
             retentionState: $retentionState
+            hideSuppressedAcquisition: true
         ) {
             nodes {
                 ...ARCHIVE_INSPECTOR_ROW

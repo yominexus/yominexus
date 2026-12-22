@@ -70,6 +70,9 @@ object Library {
             }.apply {
                 handleMangaThumbnail(mangaId)
             }
+            // YN -->
+            ChapterRevisionAcquisitionExecutor.notifyWorkAvailable()
+            // YN <--
         }
     }
 

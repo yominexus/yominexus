@@ -13,6 +13,7 @@ import io.github.oshai.kotlinlogging.DelegatingKLogger
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.serialization.json.JsonObject
 import org.jetbrains.exposed.v1.core.and
+import org.jetbrains.exposed.v1.core.dao.id.EntityID
 import org.jetbrains.exposed.v1.core.dao.id.IdTable
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.batchInsert
@@ -27,8 +28,10 @@ import suwayomi.tachidesk.manga.impl.util.lang.EMPTY
 import suwayomi.tachidesk.manga.model.table.CategoryTable
 import suwayomi.tachidesk.manga.model.table.ChapterTable
 import suwayomi.tachidesk.manga.model.table.ChapterUserTable
+import suwayomi.tachidesk.manga.model.table.ExtensionTable
 import suwayomi.tachidesk.manga.model.table.MangaTable
 import suwayomi.tachidesk.manga.model.table.MangaUserTable
+import suwayomi.tachidesk.manga.model.table.SourceTable
 
 fun setLoggingEnabled(enabled: Boolean = true) {
     val logger = ((KotlinLogging.logger(Logger.ROOT_LOGGER_NAME) as DelegatingKLogger<*>).underlyingLogger as ch.qos.logback.classic.Logger)
@@ -47,6 +50,28 @@ fun createLibraryManga(
     userId: Int = 1,
 ): Int =
     transaction {
+        // YN -->
+        if (SourceTable.selectAll().where { SourceTable.id eq 1L }.empty()) {
+            val extension =
+                ExtensionTable.insertAndGetId {
+                    it[ExtensionTable.name] = "Test extension"
+                    it[ExtensionTable.pkgName] = "test.extension"
+                    it[ExtensionTable.versionName] = "1.0"
+                    it[ExtensionTable.versionCode] = 1
+                    it[ExtensionTable.extensionLib] = "1.0"
+                    it[ExtensionTable.lang] = "en"
+                    it[ExtensionTable.contentWarning] = 0
+                    it[ExtensionTable.isInstalled] = true
+                }
+            SourceTable.insert {
+                it[SourceTable.id] = EntityID(1L, SourceTable)
+                it[SourceTable.name] = "Test source"
+                it[SourceTable.lang] = "en"
+                it[SourceTable.extension] = extension
+                it[SourceTable.contentWarning] = 0
+            }
+        }
+        // YN <--
         val mangaId =
             MangaTable
                 .insertAndGetId {

@@ -211,6 +211,8 @@ NOTIFY_ONLY
 PAUSED
 ```
 
+Entries that cannot be archived right now are hidden instead of queued. That is the case when the series is not in the library or its extension is not installed. Such entries are not listed, downloaded or retried, and they return unchanged when the series is added again or the extension is reinstalled. Chapters that were already downloaded or archived stay visible, and a source that is only temporarily down hides nothing.
+
 ## AUTO
 
 New chapters are automatically queued and acquired.
@@ -838,7 +840,9 @@ recent revision sweep    → newest 10 chapters every 30 days
 full historical sweep    → disabled; manual request only
 ```
 
-Recent sweeps should apply to actively monitored series and run through a staggered, globally rate-limited queue. They must not enqueue `series count × 10` downloads as one burst. If the configured monthly budget is exhausted, remaining checks roll over fairly into the next scheduling window.
+Recent sweeps apply to actively monitored series and run through a staggered, globally rate-limited queue. They must not enqueue `series count × 10` downloads as one burst. If the configured monthly budget is exhausted, remaining checks roll over fairly into the next scheduling window. A sweep records a candidate only when the chapter has an active archived revision to compare against and no other candidate for that chapter is still awaiting a decision or acquisition. Chapters without an archived baseline, and chapters with an open candidate, are skipped without contacting the source. Rejected, unchanged and accepted candidates do not block a later sweep.
+
+Candidates that still need their source are hidden from acquisition backlogs when their series is outside the library or their source extension is not installed. This is computed when queried, so adding the series again or reinstalling the extension restores the same candidate. The local source remains available, and completed candidates stay visible.
 
 An optional `RevisionSignalProvider` capability can later expose authoritative source-specific tokens without changing the base extension contract:
 

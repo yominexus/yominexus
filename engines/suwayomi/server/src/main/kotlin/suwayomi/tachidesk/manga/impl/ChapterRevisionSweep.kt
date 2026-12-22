@@ -930,24 +930,27 @@ object ChapterRevisionSweep {
         candidateCount: Int,
         now: Long = Instant.now().epochSecond,
     ) {
-        transaction {
-            ChapterRevisionSweepItemTable.update({
-                (ChapterRevisionSweepItemTable.id eq claim.item.id) and
-                    (ChapterRevisionSweepItemTable.state eq ChapterRevisionSweepItemState.PROCESSING.name)
-            }) {
-                it[state] = ChapterRevisionSweepItemState.COMPLETE.name
-                it[ChapterRevisionSweepItemTable.candidateCount] = candidateCount
-                it[lastError] = null
-                it[finishedAt] = now
-                it[updatedAt] = now
-            }
+        val completed =
+            transaction {
+                val updated =
+                    ChapterRevisionSweepItemTable.update({
+                        (ChapterRevisionSweepItemTable.id eq claim.item.id) and
+                            (ChapterRevisionSweepItemTable.state eq ChapterRevisionSweepItemState.PROCESSING.name)
+                    }) {
+                        it[state] = ChapterRevisionSweepItemState.COMPLETE.name
+                        it[ChapterRevisionSweepItemTable.candidateCount] = candidateCount
+                        it[lastError] = null
+                        it[finishedAt] = now
+                        it[updatedAt] = now
+                    }
 
-            reconcileSessionLocked(claim.session.id, now)
-        }
+                if (updated > 0) reconcileSessionLocked(claim.session.id, now)
+                updated > 0
+            }
 
         // candidates only became visible when their transaction committed, so the acquisition worker
         // is woken strictly afterwards
-        if (candidateCount > 0) {
+        if (completed && candidateCount > 0) {
             ChapterRevisionAcquisitionExecutor.notifyWorkAvailable()
         }
     }
@@ -1008,25 +1011,42 @@ object ChapterRevisionSweep {
         claim: Claim,
         reason: String,
         now: Long = Instant.now().epochSecond,
+    ) = markItemSkipped(claim.item.id, claim.session.id, reason, now)
+
+    internal fun markItemSkipped(
+        itemId: Int,
+        sessionId: Int,
+        reason: String,
+        now: Long,
     ) {
         transaction {
-            ChapterRevisionSweepItemTable.update({
-                (ChapterRevisionSweepItemTable.id eq claim.item.id) and
-                    (ChapterRevisionSweepItemTable.state eq ChapterRevisionSweepItemState.PROCESSING.name)
-            }) {
-                it[state] = ChapterRevisionSweepItemState.SKIPPED.name
-                it[lastError] = reason.take(MAX_ERROR_LENGTH)
-                it[dueAt] = null
-                it[finishedAt] = now
-                it[updatedAt] = now
-            }
+            val skipped =
+                ChapterRevisionSweepItemTable.update({
+                    (ChapterRevisionSweepItemTable.id eq itemId) and
+                        (ChapterRevisionSweepItemTable.state eq ChapterRevisionSweepItemState.PROCESSING.name)
+                }) {
+                    it[state] = ChapterRevisionSweepItemState.SKIPPED.name
+                    it[lastError] = reason.take(MAX_ERROR_LENGTH)
+                    it[dueAt] = null
+                    it[finishedAt] = now
+                    it[updatedAt] = now
+                }
 
-            reconcileSessionLocked(claim.session.id, now)
+            if (skipped > 0) reconcileSessionLocked(sessionId, now)
         }
     }
 
     /** The persisted reason a paused series records. */
     fun pausedSeriesReason(mangaId: Int?): String = "series $mangaId is paused, so nothing is fetched for it"
+
+    /** The persisted reason a sweep found no archived baseline to compare. */
+    fun noArchivedBaselineReason(): String = "the chapter has no archived revision to compare against"
+
+    /** The persisted reason a sweep cannot acquire from the chapter's source. */
+    fun sourceUnavailableReason(): String = "the chapter source is not installed"
+
+    /** The persisted reason a sweep found an existing candidate still awaiting a decision. */
+    fun openSweepCandidateReason(): String = "another candidate for this chapter is still open"
 
     /** The persisted reason a chapter that vanished from the library records. */
     fun chapterGoneReason(mangaId: Int?): String = "series $mangaId no longer has this chapter in the library"
