@@ -185,6 +185,9 @@ fun databaseUp(givenDb: Database? = null) {
                 SchemaUtils.createSchema(schema)
             }
         }
+        // YN -->
+        SuwayomiDatabase.adopt()
+        // YN <--
         val migrations = loadMigrationsFrom("suwayomi.tachidesk.server.database.migration", ServerConfig::class.java)
         runMigrations(migrations)
     } catch (e: Exception) {
