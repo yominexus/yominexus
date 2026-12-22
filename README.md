@@ -36,6 +36,10 @@ Then open <http://127.0.0.1:4567>. Login is turned off by default, so set it up 
 
 New chapters wait for approval until you change the default policy in the settings. You will find them under **Archive**.
 
+## Coming from Suwayomi-Server
+
+YomiNexus takes over an existing Suwayomi-Server with its library, reading progress, extensions and downloads. Back up the data folder, then change the image or JAR. The [switching guide](docs/switching-from-suwayomi.md) has the details.
+
 ## Documentation
 
 - [Container settings](deployment/docker/README.md) lists the environment variables.
