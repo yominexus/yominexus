@@ -24,6 +24,8 @@ import suwayomi.tachidesk.server.JavalinSetup.Attribute
 import suwayomi.tachidesk.server.JavalinSetup.future
 import suwayomi.tachidesk.server.JavalinSetup.getAttribute
 import suwayomi.tachidesk.server.serverConfig
+import suwayomi.tachidesk.server.settings.userConfig
+import suwayomi.tachidesk.server.settings.value
 import suwayomi.tachidesk.server.user.requireUser
 import suwayomi.tachidesk.server.util.handler
 import suwayomi.tachidesk.server.util.pathParam
@@ -216,7 +218,7 @@ object ChapterRevisionController {
      * The response describes the artifact as a whole - what it is, how long it is, and that it accepts
      * ranges - because a client that knows nothing about this server can still resume an interrupted
      * fetch. The name in the disposition is built from the revision id alone, so neither a stored column
-     * nor a client's request can reach a response header, and the type is the configured CBZ type so the
+     * nor a client's request can reach a response header, and the type is the CBZ type the user chose so the
      * artifact is delivered as the archive format it is rather than as sniffed bytes.
      */
     internal fun serveLocal(
@@ -227,7 +229,8 @@ object ChapterRevisionController {
     ) {
         ctx.header("cache-control", "private, no-store")
         ctx.header("x-content-type-options", "nosniff")
-        ctx.header("content-type", serverConfig.opdsCbzMimetype.value.mediaType)
+        val userId = ctx.getAttribute(Attribute.TachideskUser).requireUser()
+        ctx.header("content-type", userConfig.opdsCbzMimetype.value(userId).mediaType)
         ctx.header("content-disposition", "attachment; filename=\"revision-$revisionId.cbz\"")
         ctx.header("accept-ranges", "bytes")
 

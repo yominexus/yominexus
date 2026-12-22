@@ -21,7 +21,11 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import suwayomi.tachidesk.graphql.types.CbzMediaType
 import suwayomi.tachidesk.manga.impl.ChapterRevisionDeliveryResolution
+import suwayomi.tachidesk.server.settings.userConfig
+import suwayomi.tachidesk.server.settings.userSettings
+import suwayomi.tachidesk.server.settings.value
 import suwayomi.tachidesk.server.user.UnauthorizedException
 import suwayomi.tachidesk.server.user.UserType
 import suwayomi.tachidesk.test.ApplicationTest
@@ -124,6 +128,24 @@ class ChapterRevisionDownloadControllerTest : ApplicationTest() {
         val stream = slot<InputStream>()
         verify { ctx.result(capture(stream)) }
         assertArrayEquals(content, stream.captured.readBytes())
+    }
+
+    @Test
+    fun `the artifact is sent with the media type the requesting user chose`(
+        @TempDir directory: File,
+    ) {
+        val file = File(directory, "revision.cbz").apply { writeBytes(ByteArray(64)) }
+        val previous = userConfig.opdsCbzMimetype.value(1)
+        try {
+            userSettings.set(1, userConfig.opdsCbzMimetype, CbzMediaType.LEGACY)
+            val ctx = context()
+
+            ChapterRevisionController.respond(ctx, 7, ChapterRevisionDeliveryResolution.Local(file, 64L), true)
+
+            verify { ctx.header("content-type", CbzMediaType.LEGACY.mediaType) }
+        } finally {
+            userSettings.set(1, userConfig.opdsCbzMimetype, previous)
+        }
     }
 
     @Test
