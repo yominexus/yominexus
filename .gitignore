@@ -5,3 +5,5 @@
 /.env.*
 !/.env.example
 /yominexus-conversation.md
+*.tachibk
+/node_modules/

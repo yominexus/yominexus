@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   bundled-app:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
         with:
@@ -30,6 +30,8 @@ jobs:
           cache-dependency-path: webui/pnpm-lock.yaml
       - uses: gradle/actions/setup-gradle@v5
       - run: cp engines/suwayomi/.github/runner-files/ci-gradle.properties ~/.gradle/gradle.properties
+      - run: ./gradlew ktlintCheck
+        working-directory: engines/suwayomi
       - run: bash scripts/build.sh --stacktrace
       - run: python3 tests/smoke.py
       - run: docker compose -f deployment/compose/compose.yaml config --quiet

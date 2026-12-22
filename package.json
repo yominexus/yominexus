@@ -1,8 +1,8 @@
 {
-  "name": "suwayomi-server",
+  "name": "yominexus",
   "version": "0.0.0-semantically-released",
   "private": true,
-  "description": "Release tooling for this Suwayomi-Server fork. Not a published package; the version is managed by semantic-release.",
+  "description": "Release tooling for YomiNexus. Not a published package; the version is managed by semantic-release.",
   "devDependencies": {
     "@saithodev/semantic-release-backmerge": "4.0.1",
     "@semantic-release/changelog": "7.0.0",
