@@ -1,6 +1,7 @@
 package suwayomi.tachidesk.manga.model.dataclass
 
 import kotlinx.serialization.Serializable
+import yominexus.core.CanonicalBindingRole
 
 /*
  * Copyright (C) Contributors to the Suwayomi project
@@ -28,26 +29,6 @@ enum class CanonicalDuplicateStrategy {
 
     /** a configured scanlator's copy is the preferred one regardless of which binding published it */
     PREFER_SCANLATOR,
-}
-
-/**
- * What a bound source participates in.
- *
- * The role is what decides whether ordinary discovery records candidates for that manga at all:
- * exactly one role means "this is a source this work is archived from".
- */
-enum class CanonicalBindingRole {
-    /** the source is used for ordinary discovery and acquisition */
-    ACTIVE,
-
-    /** the source is bound and audited but records no candidate until it is promoted */
-    FALLBACK,
-
-    /** the source is deliberately excluded from discovery; it is kept for its audit and history */
-    DISABLED,
-    ;
-
-    val isAcquisitionEligible: Boolean get() = this == ACTIVE
 }
 
 /**

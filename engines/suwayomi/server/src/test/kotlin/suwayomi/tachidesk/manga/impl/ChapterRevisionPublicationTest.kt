@@ -39,6 +39,9 @@ import suwayomi.tachidesk.test.ApplicationTest
 import suwayomi.tachidesk.test.clearTables
 import suwayomi.tachidesk.test.createChapters
 import suwayomi.tachidesk.test.createLibraryManga
+import yominexus.core.ChapterRevisionArchiveArtifacts
+import yominexus.core.ChapterRevisionArtifactDigest
+import yominexus.core.ChapterRevisionLibrary
 import java.io.File
 import java.security.MessageDigest
 import java.util.UUID

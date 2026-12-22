@@ -21,7 +21,6 @@ import org.jetbrains.exposed.v1.jdbc.update
 import suwayomi.tachidesk.manga.impl.util.lang.isDuplicateKeyViolation
 import suwayomi.tachidesk.manga.model.dataclass.CANONICAL_IDENTITY_EXPORT_SCHEMA_VERSION
 import suwayomi.tachidesk.manga.model.dataclass.CanonicalBindingEligibility
-import suwayomi.tachidesk.manga.model.dataclass.CanonicalBindingRole
 import suwayomi.tachidesk.manga.model.dataclass.CanonicalBindingSnapshot
 import suwayomi.tachidesk.manga.model.dataclass.CanonicalBindingWriteResult
 import suwayomi.tachidesk.manga.model.dataclass.CanonicalDuplicateStrategy
@@ -38,6 +37,7 @@ import suwayomi.tachidesk.manga.model.table.CanonicalWorkTable
 import suwayomi.tachidesk.manga.model.table.MangaTable
 import suwayomi.tachidesk.manga.model.table.SourceTable
 import suwayomi.tachidesk.manga.model.table.toDataClass
+import yominexus.core.CanonicalBindingRole
 import java.time.Instant
 import java.util.UUID
 

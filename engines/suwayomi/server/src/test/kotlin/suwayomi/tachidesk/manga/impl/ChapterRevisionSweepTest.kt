@@ -27,14 +27,12 @@ import suwayomi.tachidesk.graphql.mutations.ChapterRevisionSweepMutation
 import suwayomi.tachidesk.graphql.queries.ChapterRevisionSweepQuery
 import suwayomi.tachidesk.manga.model.dataclass.ChapterAcquisitionState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterArchiveState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionComparisonState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDisposition
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepItemDataClass
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepItemState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepKind
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepSessionDataClass
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepSessionState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterVisualAnalysisState
 import suwayomi.tachidesk.manga.model.dataclass.MangaAcquisitionPolicy
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionSweepItemTable
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionSweepSessionTable
@@ -47,7 +45,9 @@ import suwayomi.tachidesk.test.ApplicationTest
 import suwayomi.tachidesk.test.clearTables
 import suwayomi.tachidesk.test.createChapters
 import suwayomi.tachidesk.test.createLibraryManga
+import yominexus.core.ChapterRevisionComparisonState
 import yominexus.core.ChapterRevisionStaging
+import yominexus.core.ChapterVisualAnalysisState
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.CountDownLatch

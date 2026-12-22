@@ -5,6 +5,11 @@ plugins {
             .pluginId,
     )
     id(
+        libs.plugins.kotlin.serialization
+            .get()
+            .pluginId,
+    )
+    id(
         libs.plugins.ktlint
             .get()
             .pluginId,
@@ -13,9 +18,11 @@ plugins {
 
 dependencies {
     api(libs.serialization.json)
+    implementation(libs.coroutines.core)
+    implementation(libs.kotlinlogging)
+    implementation(libs.okhttp.core)
 
     testImplementation(libs.kotlin.test.junit5)
-    testImplementation(libs.coroutines.core)
 }
 
 tasks.test {

@@ -14,10 +14,10 @@ import suwayomi.tachidesk.graphql.server.primitives.Edge
 import suwayomi.tachidesk.graphql.server.primitives.Node
 import suwayomi.tachidesk.graphql.server.primitives.NodeList
 import suwayomi.tachidesk.graphql.server.primitives.PageInfo
-import suwayomi.tachidesk.manga.model.dataclass.CanonicalBindingRole
 import suwayomi.tachidesk.manga.model.dataclass.CanonicalDuplicateStrategy
 import suwayomi.tachidesk.manga.model.dataclass.CanonicalSourceBindingDataClass
 import suwayomi.tachidesk.manga.model.dataclass.CanonicalWorkDataClass
+import yominexus.core.CanonicalBindingRole
 import java.util.concurrent.CompletableFuture
 
 /**

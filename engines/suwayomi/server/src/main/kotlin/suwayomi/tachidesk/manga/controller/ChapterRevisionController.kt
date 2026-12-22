@@ -17,7 +17,6 @@ import suwayomi.tachidesk.manga.impl.ChapterRevisionComparisonMediaResolver
 import suwayomi.tachidesk.manga.impl.ChapterRevisionDeliveryResolution
 import suwayomi.tachidesk.manga.impl.ChapterRevisionDeliveryResolver
 import suwayomi.tachidesk.manga.impl.ChapterRevisionMediaResolution
-import suwayomi.tachidesk.manga.impl.ChapterRevisionThumbnailSide
 import suwayomi.tachidesk.manga.impl.RcloneArchiveLinkGenerator
 import suwayomi.tachidesk.server.ApplicationDirs
 import suwayomi.tachidesk.server.JavalinSetup.Attribute
@@ -32,6 +31,7 @@ import suwayomi.tachidesk.server.util.handler
 import suwayomi.tachidesk.server.util.pathParam
 import suwayomi.tachidesk.server.util.withOperation
 import uy.kohesive.injekt.injectLazy
+import yominexus.core.ChapterRevisionThumbnailSide
 import java.io.File
 import kotlin.time.Duration.Companion.seconds
 

@@ -1,6 +1,12 @@
 package suwayomi.tachidesk.manga.model.dataclass
 
 import kotlinx.serialization.json.JsonObject
+import yominexus.core.ChapterRevisionComparisonState
+import yominexus.core.ChapterRevisionDiscoveryReason
+import yominexus.core.ChapterRevisionMetadataField
+import yominexus.core.ChapterRevisionSignalConfidence
+import yominexus.core.ChapterVisualAnalysisFailure
+import yominexus.core.ChapterVisualAnalysisState
 
 /*
  * Copyright (C) Contributors to the Suwayomi project
@@ -27,55 +33,6 @@ enum class ChapterRevisionDisposition {
     REJECTED,
     SUPERSEDED,
     UNCHANGED,
-}
-
-/** Why a durable revision candidate was discovered. */
-enum class ChapterRevisionDiscoveryReason {
-    NEW_CHAPTER,
-    METADATA_CHANGE,
-
-    /**
-     * Recorded by an archive bootstrap when it initially visits an already imported series.
-     *
-     * It is a distinct reason on purpose: an operator can tell the initial backfill apart from later
-     * discovery, and a candidate created here is exactly as idempotent as any other candidate.
-     */
-    BOOTSTRAP_IMPORT,
-
-    /** Recorded by the automatic periodic sweep, which re-checks the newest chapters of a series. */
-    PERIODIC_SWEEP,
-
-    /** Recorded by a sweep an operator started explicitly, bounded or over the whole history. */
-    MANUAL_SWEEP,
-}
-
-/** Strength of the evidence recorded for a candidate revision. */
-enum class ChapterRevisionSignalConfidence {
-    METADATA_HINT,
-    MANIFEST_HINT,
-    CONTENT_PROOF,
-}
-
-/** Acquisition-relevant source metadata which changed from the preceding chapter snapshot. */
-enum class ChapterRevisionMetadataField {
-    NAME,
-    SCANLATOR,
-    UPLOAD_DATE,
-    CHAPTER_NUMBER,
-    MEMO,
-    ;
-
-    companion object {
-        fun encode(fields: Collection<ChapterRevisionMetadataField>): String =
-            fields.distinct().sortedBy { it.ordinal }.joinToString(",") { it.name }
-
-        fun decode(value: String): List<ChapterRevisionMetadataField> =
-            value
-                .takeIf { it.isNotBlank() }
-                ?.split(',')
-                ?.map(::valueOf)
-                .orEmpty()
-    }
 }
 
 /**

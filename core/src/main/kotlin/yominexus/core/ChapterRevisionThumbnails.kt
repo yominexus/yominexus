@@ -1,4 +1,4 @@
-package suwayomi.tachidesk.manga.impl
+package yominexus.core
 
 /*
  * Copyright (C) Contributors to the Suwayomi project
@@ -9,7 +9,6 @@ package suwayomi.tachidesk.manga.impl
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
-import yominexus.core.ChapterRevisionStaging
 import java.awt.Color
 import java.awt.RenderingHints
 import java.awt.image.BufferedImage

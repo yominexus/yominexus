@@ -8,8 +8,8 @@ package suwayomi.tachidesk.server.database.migration
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import de.neonew.exposed.migrations.helpers.SQLMigration
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionPageAlignmentState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterVisualAnalysisState
+import yominexus.core.ChapterRevisionPageAlignmentState
+import yominexus.core.ChapterVisualAnalysisState
 
 // Adds the durable visual page comparison of a revision against the baseline it was classified
 // against.

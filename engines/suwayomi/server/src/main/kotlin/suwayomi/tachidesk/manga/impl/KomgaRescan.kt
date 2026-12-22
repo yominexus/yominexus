@@ -12,6 +12,8 @@ import kotlinx.coroutines.CancellationException
 import okhttp3.OkHttpClient
 import suwayomi.tachidesk.manga.model.dataclass.KomgaScanIntentDataClass
 import suwayomi.tachidesk.server.serverConfig
+import yominexus.core.ChapterRevisionWorkerLoop
+import yominexus.core.saturatingEpochAdd
 import java.time.Instant
 
 private val logger = KotlinLogging.logger {}

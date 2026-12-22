@@ -31,6 +31,10 @@ import suwayomi.tachidesk.test.ApplicationTest
 import suwayomi.tachidesk.test.clearTables
 import suwayomi.tachidesk.test.createChapters
 import suwayomi.tachidesk.test.createLibraryManga
+import yominexus.core.ChapterRevisionArchiveArtifacts
+import yominexus.core.ChapterRevisionArchiveManifest
+import yominexus.core.ChapterRevisionArchiveManifestCodec
+import yominexus.core.ChapterRevisionCbz
 import yominexus.core.ChapterRevisionStaging
 import yominexus.core.ChapterSource
 import yominexus.core.SourcePage

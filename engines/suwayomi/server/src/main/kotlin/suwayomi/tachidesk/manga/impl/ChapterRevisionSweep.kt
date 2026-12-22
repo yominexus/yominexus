@@ -28,7 +28,6 @@ import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
 import suwayomi.tachidesk.manga.impl.util.lang.isDuplicateKeyViolation
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDiscoveryReason
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepItemDataClass
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepItemState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepKind
@@ -46,6 +45,8 @@ import suwayomi.tachidesk.manga.model.table.effectiveAcquisitionPolicy
 import suwayomi.tachidesk.manga.model.table.storedAcquisitionPolicyOverride
 import suwayomi.tachidesk.manga.model.table.toDataClass
 import suwayomi.tachidesk.server.serverConfig
+import yominexus.core.ChapterRevisionDiscoveryReason
+import yominexus.core.saturatingEpochAdd
 import java.time.Instant
 
 /**

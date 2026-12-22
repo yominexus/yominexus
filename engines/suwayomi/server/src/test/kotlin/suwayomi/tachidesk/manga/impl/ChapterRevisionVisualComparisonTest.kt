@@ -13,7 +13,10 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionPageAlignmentState
+import yominexus.core.ChapterRevisionPageAlignmentState
+import yominexus.core.ChapterRevisionVisualComparison
+import yominexus.core.ChapterVisualAlignment
+import yominexus.core.ChapterVisualPageFingerprint
 import java.awt.image.BufferedImage
 
 /**

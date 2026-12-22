@@ -11,11 +11,11 @@ import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.dao.id.IntIdTable
 import suwayomi.tachidesk.manga.model.dataclass.CanonicalBindingEligibility
-import suwayomi.tachidesk.manga.model.dataclass.CanonicalBindingRole
 import suwayomi.tachidesk.manga.model.dataclass.CanonicalDuplicateStrategy
 import suwayomi.tachidesk.manga.model.dataclass.CanonicalSourceBindingDataClass
 import suwayomi.tachidesk.manga.model.dataclass.CanonicalWorkDataClass
 import suwayomi.tachidesk.manga.model.table.columns.truncatingVarchar
+import yominexus.core.CanonicalBindingRole
 
 /**
  * A canonical work: the archive-level series that several source manga may belong to.

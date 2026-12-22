@@ -12,23 +12,23 @@ import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.dao.id.IntIdTable
 import suwayomi.tachidesk.manga.impl.util.lang.EMPTY
-import suwayomi.tachidesk.manga.model.dataclass.CanonicalBindingRole
 import suwayomi.tachidesk.manga.model.dataclass.CanonicalBindingSnapshot
 import suwayomi.tachidesk.manga.model.dataclass.ChapterAcquisitionState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterArchiveState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterPublicationState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRetentionState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionComparisonState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDiscoveryReason
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDisposition
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionIntegrityState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionMetadataField
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSignalConfidence
-import suwayomi.tachidesk.manga.model.dataclass.ChapterVisualAnalysisFailure
-import suwayomi.tachidesk.manga.model.dataclass.ChapterVisualAnalysisState
 import suwayomi.tachidesk.manga.model.table.columns.jsonObjectText
 import suwayomi.tachidesk.manga.model.table.columns.truncatingVarchar
+import yominexus.core.CanonicalBindingRole
+import yominexus.core.ChapterRevisionComparisonState
+import yominexus.core.ChapterRevisionDiscoveryReason
+import yominexus.core.ChapterRevisionMetadataField
+import yominexus.core.ChapterRevisionSignalConfidence
+import yominexus.core.ChapterVisualAnalysisFailure
+import yominexus.core.ChapterVisualAnalysisState
 
 /**
  * Durable candidate revision/edition of a source chapter.

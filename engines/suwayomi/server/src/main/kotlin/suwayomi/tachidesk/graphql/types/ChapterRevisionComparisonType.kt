@@ -13,10 +13,10 @@ import suwayomi.tachidesk.graphql.server.primitives.Node
 import suwayomi.tachidesk.graphql.server.primitives.NodeList
 import suwayomi.tachidesk.graphql.server.primitives.PageInfo
 import suwayomi.tachidesk.manga.impl.ChapterRevisionComparisonMediaRoutes
-import suwayomi.tachidesk.manga.impl.ChapterRevisionThumbnailSide
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionComparisonDataClass
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionComparisonPageDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionPageAlignmentState
+import yominexus.core.ChapterRevisionPageAlignmentState
+import yominexus.core.ChapterRevisionThumbnailSide
 
 /**
  * The stored visual comparison of one revision against the baseline it replaced.

@@ -8,10 +8,10 @@ package suwayomi.tachidesk.server.database.migration
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import de.neonew.exposed.migrations.helpers.SQLMigration
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionComparisonState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepItemState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepKind
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepSessionState
+import yominexus.core.ChapterRevisionComparisonState
 
 // Makes periodic and manual revision sweeps durable, and gives every revision an independent
 // content-comparison dimension.

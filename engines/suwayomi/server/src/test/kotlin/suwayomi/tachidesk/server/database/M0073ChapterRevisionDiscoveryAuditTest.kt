@@ -15,8 +15,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import suwayomi.tachidesk.manga.model.dataclass.ChapterAcquisitionState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDiscoveryReason
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSignalConfidence
 import suwayomi.tachidesk.server.database.migration.M0067_ChapterRevision
 import suwayomi.tachidesk.server.database.migration.M0068_ChapterRevisionArchive
 import suwayomi.tachidesk.server.database.migration.M0069_ChapterRevisionArchiveVerification
@@ -24,6 +22,8 @@ import suwayomi.tachidesk.server.database.migration.M0070_ChapterRevisionPublica
 import suwayomi.tachidesk.server.database.migration.M0071_ChapterRevisionRetention
 import suwayomi.tachidesk.server.database.migration.M0073_ChapterRevisionDiscoveryAudit
 import suwayomi.tachidesk.test.ApplicationTest
+import yominexus.core.ChapterRevisionDiscoveryReason
+import yominexus.core.ChapterRevisionSignalConfidence
 import java.util.UUID
 
 class M0073ChapterRevisionDiscoveryAuditTest : ApplicationTest() {

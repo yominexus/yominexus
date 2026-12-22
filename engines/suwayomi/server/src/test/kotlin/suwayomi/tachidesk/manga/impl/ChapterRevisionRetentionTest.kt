@@ -34,6 +34,13 @@ import suwayomi.tachidesk.manga.model.table.toDataClass
 import suwayomi.tachidesk.test.ApplicationTest
 import suwayomi.tachidesk.test.clearTables
 import suwayomi.tachidesk.test.createLibraryManga
+import yominexus.core.ArchiveAbsenceVerification
+import yominexus.core.ArchiveDeletionVerifier
+import yominexus.core.ArchiveRemoteCommandResult
+import yominexus.core.ArchiveRemoteCommandRunner
+import yominexus.core.ChapterRevisionArchiveArtifact
+import yominexus.core.ChapterRevisionArchiveArtifacts
+import yominexus.core.RcloneArchiveCommitVerifier
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList

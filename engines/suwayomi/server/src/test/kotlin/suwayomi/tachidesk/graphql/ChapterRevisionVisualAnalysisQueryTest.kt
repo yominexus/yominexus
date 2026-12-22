@@ -22,15 +22,15 @@ import suwayomi.tachidesk.graphql.queries.ChapterRevisionQuery
 import suwayomi.tachidesk.graphql.server.primitives.Cursor
 import suwayomi.tachidesk.manga.model.dataclass.ChapterAcquisitionState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterArchiveState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionComparisonState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDisposition
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionPageAlignmentState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterVisualAnalysisState
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionComparisonPageTable
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionComparisonTable
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionTable
 import suwayomi.tachidesk.test.ApplicationTest
 import suwayomi.tachidesk.test.clearTables
+import yominexus.core.ChapterRevisionComparisonState
+import yominexus.core.ChapterRevisionPageAlignmentState
+import yominexus.core.ChapterVisualAnalysisState
 
 /**
  * The read surface a review UI pages through.

@@ -1,4 +1,4 @@
-package suwayomi.tachidesk.manga.impl
+package yominexus.core
 
 /*
  * Copyright (C) Contributors to the Suwayomi project
@@ -15,7 +15,7 @@ package suwayomi.tachidesk.manga.impl
  * and turn a deferred retry into a hot loop. Saturating keeps such a value "far in the future"
  * instead, which is what the callers of this function intend.
  */
-internal fun saturatingEpochAdd(
+fun saturatingEpochAdd(
     now: Long,
     deltaSeconds: Long,
 ): Long {
@@ -27,4 +27,4 @@ internal fun saturatingEpochAdd(
 }
 
 /** One epoch second after [value], saturating instead of wrapping. */
-internal fun epochSecondAfter(value: Long): Long = saturatingEpochAdd(value, 1)
+fun epochSecondAfter(value: Long): Long = saturatingEpochAdd(value, 1)

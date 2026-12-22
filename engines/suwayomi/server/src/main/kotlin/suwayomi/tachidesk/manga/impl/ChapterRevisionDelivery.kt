@@ -18,6 +18,12 @@ import suwayomi.tachidesk.manga.model.dataclass.ChapterRetentionState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDataClass
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDisposition
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionIntegrityState
+import yominexus.core.ArchiveRemoteCommandRunner
+import yominexus.core.ArchiveSignedUrlExpiry
+import yominexus.core.ChapterRevisionArchiveArtifacts
+import yominexus.core.ProcessArchiveRemoteCommandRunner
+import yominexus.core.requireSafeExecutable
+import yominexus.core.requireSafeRemoteSpec
 import java.io.File
 import java.time.Instant
 import kotlin.time.Duration

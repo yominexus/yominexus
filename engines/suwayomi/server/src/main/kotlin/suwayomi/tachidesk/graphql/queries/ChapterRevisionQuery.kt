@@ -44,13 +44,13 @@ import suwayomi.tachidesk.manga.model.dataclass.ChapterAcquisitionState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterArchiveState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterPublicationState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRetentionState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDiscoveryReason
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDisposition
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSignalConfidence
-import suwayomi.tachidesk.manga.model.dataclass.ChapterVisualAnalysisState
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionComparisonPageTable
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionTable
 import suwayomi.tachidesk.manga.model.table.toDataClass
+import yominexus.core.ChapterRevisionDiscoveryReason
+import yominexus.core.ChapterRevisionSignalConfidence
+import yominexus.core.ChapterVisualAnalysisState
 import java.util.concurrent.CompletableFuture
 
 class ChapterRevisionQuery {

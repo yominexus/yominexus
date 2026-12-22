@@ -25,6 +25,7 @@ import suwayomi.tachidesk.manga.model.dataclass.KomgaScanIntentDataClass
 import suwayomi.tachidesk.manga.model.dataclass.KomgaScanState
 import suwayomi.tachidesk.manga.model.table.KomgaScanIntentTable
 import suwayomi.tachidesk.manga.model.table.toDataClass
+import yominexus.core.saturatingEpochAdd
 import java.time.Instant
 
 /**

@@ -1,4 +1,4 @@
-package suwayomi.tachidesk.manga.impl
+package yominexus.core
 
 /*
  * Copyright (C) Contributors to the Suwayomi project
@@ -588,7 +588,7 @@ private val LOCAL_PATH = Regex("[A-Za-z]:[/\\\\].*")
  * A blank value or one carrying control characters cannot name a program, and `ProcessBuilder` would
  * either fail on it or be handed something that is not a command; both are refused here instead.
  */
-internal fun requireSafeExecutable(value: String): String {
+fun requireSafeExecutable(value: String): String {
     require(value.isNotBlank()) { "The rclone executable must not be blank" }
     require(value.none { it.isISOControl() }) { "The rclone executable must not contain control characters" }
 
@@ -602,7 +602,7 @@ internal fun requireSafeExecutable(value: String): String {
  * with `-` and is rejected anyway, and a local path such as `/mnt/archive` or `C:/mount` would
  * verify exactly the mounted copy that this check exists to distrust. Only `/` is normalized.
  */
-internal fun requireSafeRemoteSpec(value: String): String {
+fun requireSafeRemoteSpec(value: String): String {
     val spec = value.trim()
     require(spec.isNotBlank()) { "The rclone remote must not be blank" }
     require(spec.none { it.isISOControl() }) { "The rclone remote must not contain control characters" }

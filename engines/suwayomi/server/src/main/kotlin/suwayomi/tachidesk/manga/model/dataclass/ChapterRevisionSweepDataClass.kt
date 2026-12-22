@@ -75,41 +75,6 @@ enum class ChapterRevisionSweepItemState {
 }
 
 /**
- * Result of comparing an acquired revision against the currently active revision of its chapter.
- *
- * This is an independent dimension on purpose. It records *why* a revision is or is not interesting
- * without replacing any lifecycle state: an [EXACT_MATCH] is still a fully acquired revision whose
- * bytes were validated, it simply does not need to be archived because the archive already holds
- * exactly those bytes.
- */
-enum class ChapterRevisionComparisonState {
-    /**
-     * The revision predates content comparison, so none was ever attempted for it.
-     *
-     * This is what a row that already existed when the comparison dimension was introduced carries.
-     * It is deliberately distinct from [PENDING]: "never analysed" is a durable audit fact an operator
-     * must not confuse with a comparison that is still owed, and only [PENDING] means the analysis is
-     * outstanding. Every candidate recorded after the dimension exists starts at [PENDING].
-     */
-    NOT_EVALUATED,
-
-    /** no classification was attempted yet */
-    PENDING,
-
-    /** nothing was active for this chapter, so there was nothing to compare against */
-    NO_BASELINE,
-
-    /** byte-identical content to the active revision: the re-release carries no new content */
-    EXACT_MATCH,
-
-    /** the content differs from the active revision */
-    CONTENT_CHANGED,
-
-    /** the comparison itself could not be completed */
-    ANALYSIS_FAILED,
-}
-
-/**
  * One sweep run over the library.
  *
  * The pacing settings and the selection width are snapshotted here on purpose: editing a setting

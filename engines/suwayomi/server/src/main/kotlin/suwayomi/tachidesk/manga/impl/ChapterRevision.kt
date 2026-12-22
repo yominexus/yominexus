@@ -42,18 +42,13 @@ import suwayomi.tachidesk.manga.model.dataclass.ChapterArchiveState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterDataClass
 import suwayomi.tachidesk.manga.model.dataclass.ChapterPublicationState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRetentionState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionComparisonState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDiscoveryReason
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDisposition
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionIntegrityState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionMetadataField
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionReviewAction
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionRollbackDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSignalConfidence
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepItemState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepSessionState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterVisualAnalysisState
 import suwayomi.tachidesk.manga.model.dataclass.MangaAcquisitionPolicy
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionRollbackTable
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionSweepItemTable
@@ -66,6 +61,15 @@ import suwayomi.tachidesk.manga.model.table.effectiveAcquisitionPolicy
 import suwayomi.tachidesk.manga.model.table.storedAcquisitionPolicyOverride
 import suwayomi.tachidesk.manga.model.table.toDataClass
 import suwayomi.tachidesk.server.serverConfig
+import yominexus.core.ChapterRevisionArchiveArtifact
+import yominexus.core.ChapterRevisionArtifactDigest
+import yominexus.core.ChapterRevisionComparisonState
+import yominexus.core.ChapterRevisionDiscoveryReason
+import yominexus.core.ChapterRevisionMetadataField
+import yominexus.core.ChapterRevisionSignalConfidence
+import yominexus.core.ChapterVisualAnalysisState
+import yominexus.core.epochSecondAfter
+import yominexus.core.saturatingEpochAdd
 import java.time.Instant
 
 /** What a rollback decision did. */

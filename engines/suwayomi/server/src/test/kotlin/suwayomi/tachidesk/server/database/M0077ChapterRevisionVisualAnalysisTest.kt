@@ -14,9 +14,9 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionPageAlignmentState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterVisualAnalysisState
 import suwayomi.tachidesk.server.database.migration.M0077_ChapterRevisionVisualAnalysis
+import yominexus.core.ChapterRevisionPageAlignmentState
+import yominexus.core.ChapterVisualAnalysisState
 import java.sql.Connection
 import java.sql.DriverManager
 

@@ -12,7 +12,7 @@ import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.dao.id.IntIdTable
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionComparisonDataClass
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionComparisonPageDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionPageAlignmentState
+import yominexus.core.ChapterRevisionPageAlignmentState
 
 /**
  * Durable summary of one visual page comparison.

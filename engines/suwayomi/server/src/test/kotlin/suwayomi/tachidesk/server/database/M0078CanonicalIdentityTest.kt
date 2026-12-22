@@ -13,9 +13,9 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import suwayomi.tachidesk.manga.model.dataclass.CanonicalBindingRole
 import suwayomi.tachidesk.manga.model.dataclass.CanonicalDuplicateStrategy
 import suwayomi.tachidesk.server.database.migration.M0078_CanonicalIdentity
+import yominexus.core.CanonicalBindingRole
 import java.sql.Connection
 import java.sql.DriverManager
 

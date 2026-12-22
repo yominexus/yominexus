@@ -38,10 +38,10 @@ import suwayomi.tachidesk.graphql.types.CanonicalSourceBindingType
 import suwayomi.tachidesk.graphql.types.CanonicalWorkNodeList
 import suwayomi.tachidesk.graphql.types.CanonicalWorkType
 import suwayomi.tachidesk.manga.impl.CanonicalIdentity
-import suwayomi.tachidesk.manga.model.dataclass.CanonicalBindingRole
 import suwayomi.tachidesk.manga.model.table.CanonicalSourceBindingTable
 import suwayomi.tachidesk.manga.model.table.CanonicalWorkTable
 import suwayomi.tachidesk.manga.model.table.toDataClass
+import yominexus.core.CanonicalBindingRole
 
 /**
  * Read side of the canonical identity control plane.

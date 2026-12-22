@@ -23,7 +23,13 @@ import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDataClass
 import suwayomi.tachidesk.server.ApplicationDirs
 import suwayomi.tachidesk.server.serverConfig
 import uy.kohesive.injekt.injectLazy
+import yominexus.core.ArchiveCommitVerifier
+import yominexus.core.ArchiveVerification
+import yominexus.core.ChapterRevisionArchiveArtifact
+import yominexus.core.ChapterRevisionArchiveArtifacts
 import yominexus.core.ChapterRevisionStaging
+import yominexus.core.ProcessArchiveRemoteCommandRunner
+import yominexus.core.RcloneArchiveCommitVerifier
 import java.io.File
 import java.time.Instant
 import kotlin.time.Duration.Companion.seconds

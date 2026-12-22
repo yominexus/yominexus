@@ -20,7 +20,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import suwayomi.tachidesk.manga.model.dataclass.CanonicalBindingEligibility
-import suwayomi.tachidesk.manga.model.dataclass.CanonicalBindingRole
 import suwayomi.tachidesk.manga.model.dataclass.CanonicalDuplicateStrategy
 import suwayomi.tachidesk.manga.model.dataclass.CanonicalIdentityExportBinding
 import suwayomi.tachidesk.manga.model.dataclass.CanonicalIdentityExportDocument
@@ -40,6 +39,7 @@ import suwayomi.tachidesk.test.ApplicationTest
 import suwayomi.tachidesk.test.clearTables
 import suwayomi.tachidesk.test.createChapters
 import suwayomi.tachidesk.test.createLibraryManga
+import yominexus.core.CanonicalBindingRole
 import java.util.Collections
 import java.util.UUID
 import java.util.concurrent.CountDownLatch

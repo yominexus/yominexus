@@ -28,9 +28,6 @@ import suwayomi.tachidesk.manga.impl.util.source.StubSource
 import suwayomi.tachidesk.manga.model.dataclass.ChapterAcquisitionState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterArchiveState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDiscoveryReason
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionMetadataField
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSignalConfidence
 import suwayomi.tachidesk.manga.model.dataclass.MangaAcquisitionPolicy
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionTable
 import suwayomi.tachidesk.manga.model.table.ChapterTable
@@ -44,6 +41,11 @@ import suwayomi.tachidesk.test.ApplicationTest
 import suwayomi.tachidesk.test.clearTables
 import suwayomi.tachidesk.test.createChapters
 import suwayomi.tachidesk.test.createLibraryManga
+import yominexus.core.ChapterRevisionArchiveArtifacts
+import yominexus.core.ChapterRevisionArchiveManifestCodec
+import yominexus.core.ChapterRevisionDiscoveryReason
+import yominexus.core.ChapterRevisionMetadataField
+import yominexus.core.ChapterRevisionSignalConfidence
 import yominexus.core.ChapterSource
 import yominexus.core.SourcePage
 import java.io.File

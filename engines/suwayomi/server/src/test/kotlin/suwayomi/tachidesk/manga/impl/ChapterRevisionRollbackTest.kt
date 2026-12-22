@@ -33,6 +33,7 @@ import suwayomi.tachidesk.manga.model.table.ChapterRevisionTable
 import suwayomi.tachidesk.test.ApplicationTest
 import suwayomi.tachidesk.test.clearTables
 import suwayomi.tachidesk.test.createLibraryManga
+import yominexus.core.ChapterRevisionArchiveArtifacts
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 

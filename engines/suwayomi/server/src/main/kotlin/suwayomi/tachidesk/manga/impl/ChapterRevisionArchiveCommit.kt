@@ -12,8 +12,17 @@ import kotlinx.coroutines.CancellationException
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDataClass
 import suwayomi.tachidesk.server.ApplicationDirs
 import uy.kohesive.injekt.injectLazy
+import yominexus.core.ChapterRevisionArchiveArtifacts
+import yominexus.core.ChapterRevisionArchiveConflictException
+import yominexus.core.ChapterRevisionArchiveManifest
+import yominexus.core.ChapterRevisionArchiveManifestCanonicalIdentity
+import yominexus.core.ChapterRevisionArchiveManifestCodec
+import yominexus.core.ChapterRevisionArtifactDigest
+import yominexus.core.ChapterRevisionCbz
+import yominexus.core.ChapterRevisionPageFingerprint
 import yominexus.core.ChapterRevisionStaging
 import yominexus.core.ChapterRevisionValidation
+import yominexus.core.ChapterRevisionWorkerLoop
 import java.io.File
 import java.time.Instant
 

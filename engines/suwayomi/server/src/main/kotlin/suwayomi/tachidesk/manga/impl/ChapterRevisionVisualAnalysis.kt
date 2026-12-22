@@ -28,12 +28,8 @@ import org.jetbrains.exposed.v1.jdbc.update
 import suwayomi.tachidesk.manga.model.dataclass.ChapterArchiveState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionComparisonDataClass
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionComparisonPageDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionComparisonState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDataClass
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDisposition
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionPageAlignmentState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterVisualAnalysisFailure
-import suwayomi.tachidesk.manga.model.dataclass.ChapterVisualAnalysisState
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionComparisonPageTable
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionComparisonTable
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionTable
@@ -41,6 +37,19 @@ import suwayomi.tachidesk.manga.model.table.toDataClass
 import suwayomi.tachidesk.server.ApplicationDirs
 import suwayomi.tachidesk.server.serverConfig
 import uy.kohesive.injekt.injectLazy
+import yominexus.core.ChapterRevisionChapterPages
+import yominexus.core.ChapterRevisionComparisonState
+import yominexus.core.ChapterRevisionPageAccessException
+import yominexus.core.ChapterRevisionPageAlignmentState
+import yominexus.core.ChapterRevisionPageImages
+import yominexus.core.ChapterRevisionThumbnailSide
+import yominexus.core.ChapterRevisionThumbnails
+import yominexus.core.ChapterRevisionVisualComparison
+import yominexus.core.ChapterRevisionWorkerLoop
+import yominexus.core.ChapterVisualAlignment
+import yominexus.core.ChapterVisualAnalysisFailure
+import yominexus.core.ChapterVisualAnalysisState
+import yominexus.core.saturatingEpochAdd
 import java.io.File
 import java.time.Instant
 

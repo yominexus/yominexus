@@ -1,4 +1,4 @@
-package suwayomi.tachidesk.manga.impl
+package yominexus.core
 
 /*
  * Copyright (C) Contributors to the Suwayomi project
@@ -57,7 +57,7 @@ private const val MAX_PLAUSIBLE_EPOCH_SECOND = 4_102_444_800L
  * Nothing about the location is ever logged, returned or stored: the only output of this object is a
  * boolean.
  */
-internal object ArchiveSignedUrlExpiry {
+object ArchiveSignedUrlExpiry {
     /**
      * True when [location] proves its own bounded expiry within [requestedLifetimeSeconds] of [now].
      *

@@ -1,4 +1,4 @@
-package suwayomi.tachidesk.manga.impl
+package yominexus.core
 
 /*
  * Copyright (C) Contributors to the Suwayomi project
@@ -7,11 +7,28 @@ package suwayomi.tachidesk.manga.impl
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionPageAlignmentState
 import java.awt.image.BufferedImage
 import java.math.BigInteger
 import kotlin.math.abs
 import kotlin.math.max
+
+/** How one row of an alignment relates the baseline and the candidate page. */
+enum class ChapterRevisionPageAlignmentState {
+    /** both pages exist and carry the same whole-page digest */
+    EXACT,
+
+    /** both pages exist, differ byte-wise, but their perceptual fingerprints are within the threshold */
+    VISUALLY_EQUIVALENT,
+
+    /** both pages exist and are visually different */
+    MODIFIED,
+
+    /** the page only exists in the candidate */
+    ADDED,
+
+    /** the page only exists in the baseline */
+    REMOVED,
+}
 
 /**
  * What is known about one page of a chapter before it is aligned.

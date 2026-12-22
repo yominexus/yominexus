@@ -37,7 +37,6 @@ import suwayomi.tachidesk.manga.model.dataclass.ArchiveBootstrapCategoryPolicies
 import suwayomi.tachidesk.manga.model.dataclass.ArchiveBootstrapCategoryPolicy
 import suwayomi.tachidesk.manga.model.dataclass.ArchiveBootstrapItemState
 import suwayomi.tachidesk.manga.model.dataclass.ArchiveBootstrapState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDiscoveryReason
 import suwayomi.tachidesk.manga.model.dataclass.MangaAcquisitionPolicy
 import suwayomi.tachidesk.manga.model.table.ArchiveBootstrapItemTable
 import suwayomi.tachidesk.manga.model.table.ArchiveBootstrapSessionTable
@@ -50,6 +49,7 @@ import suwayomi.tachidesk.test.ApplicationTest
 import suwayomi.tachidesk.test.clearTables
 import suwayomi.tachidesk.test.createChapters
 import suwayomi.tachidesk.test.createLibraryManga
+import yominexus.core.ChapterRevisionDiscoveryReason
 import java.sql.DriverManager
 import java.sql.SQLException
 import java.util.concurrent.CopyOnWriteArrayList

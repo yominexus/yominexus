@@ -14,7 +14,8 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import suwayomi.tachidesk.manga.model.dataclass.CanonicalBindingRole
+import yominexus.core.CanonicalBindingRole
+import yominexus.core.ChapterRevisionArchiveManifestCodec
 
 /**
  * Compatibility of the sidecar manifest across schema versions.

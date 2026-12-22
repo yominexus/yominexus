@@ -9,8 +9,8 @@ package suwayomi.tachidesk.server.database.migration
 
 import de.neonew.exposed.migrations.helpers.SQLMigration
 import suwayomi.tachidesk.manga.model.dataclass.ChapterAcquisitionState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDiscoveryReason
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSignalConfidence
+import yominexus.core.ChapterRevisionDiscoveryReason
+import yominexus.core.ChapterRevisionSignalConfidence
 
 // Records why a candidate was created and how strong its revision evidence is. Existing candidates
 // were created by new-chapter reconciliation; completed ones already have validated downloaded bytes

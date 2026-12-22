@@ -10,15 +10,16 @@ package suwayomi.tachidesk.manga.impl
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterVisualAnalysisState
 import suwayomi.tachidesk.server.ApplicationDirs
 import suwayomi.tachidesk.server.serverConfig
 import uy.kohesive.injekt.injectLazy
 import yominexus.core.ChapterIntegrityException
 import yominexus.core.ChapterRevisionStaging
 import yominexus.core.ChapterRevisionValidation
+import yominexus.core.ChapterRevisionWorkerLoop
 import yominexus.core.ChapterSource
 import yominexus.core.ChapterSourceException
+import yominexus.core.ChapterVisualAnalysisState
 import yominexus.core.SourceChapter
 import yominexus.core.download
 import java.io.File

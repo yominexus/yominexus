@@ -8,8 +8,8 @@ package suwayomi.tachidesk.server.database.migration
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import de.neonew.exposed.migrations.helpers.SQLMigration
-import suwayomi.tachidesk.manga.model.dataclass.CanonicalBindingRole
 import suwayomi.tachidesk.manga.model.dataclass.CanonicalDuplicateStrategy
+import yominexus.core.CanonicalBindingRole
 
 // Adds the canonical identity control plane: an archive-level work several source manga bindings may
 // belong to, plus the policy that is *recorded* for resolving duplicates between them.

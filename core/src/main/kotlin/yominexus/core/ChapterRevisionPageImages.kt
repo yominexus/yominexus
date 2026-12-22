@@ -1,4 +1,4 @@
-package suwayomi.tachidesk.manga.impl
+package yominexus.core
 
 /*
  * Copyright (C) Contributors to the Suwayomi project
@@ -8,7 +8,6 @@ package suwayomi.tachidesk.manga.impl
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import io.github.oshai.kotlinlogging.KotlinLogging
-import yominexus.core.ChapterRevisionStaging
 import java.awt.image.BufferedImage
 import java.io.BufferedInputStream
 import java.io.Closeable
@@ -430,7 +429,7 @@ object ChapterRevisionPageImages {
      * `limit + 1` bytes, so a small compressed entry that expands to gigabytes costs one buffer more
      * than the limit and nothing else.
      */
-    internal fun digestOf(
+    fun digestOf(
         openStream: () -> InputStream,
         limit: Long,
     ): Pair<String?, Long> {
@@ -532,7 +531,7 @@ object ChapterRevisionPageImages {
  * is released at the moment the bound is crossed, so an entry that streams without end cannot hold a
  * file handle open while it is refused.
  */
-internal class ChapterArchivePageStream(
+class ChapterArchivePageStream(
     private val zip: ZipFile,
     private val entry: InputStream,
     private val limit: Long,

@@ -35,6 +35,10 @@ import suwayomi.tachidesk.test.ApplicationTest
 import suwayomi.tachidesk.test.clearTables
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import yominexus.core.ArchiveRemoteCommandResult
+import yominexus.core.ArchiveRemoteCommandRunner
+import yominexus.core.ArchiveSignedUrlExpiry
+import yominexus.core.ChapterRevisionArchiveArtifacts
 import java.io.File
 import java.security.MessageDigest
 import java.time.Instant

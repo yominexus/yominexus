@@ -33,20 +33,30 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import suwayomi.tachidesk.manga.model.dataclass.ChapterAcquisitionState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterArchiveState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionComparisonState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDiscoveryReason
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDisposition
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionMetadataField
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionPageAlignmentState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterVisualAnalysisFailure
-import suwayomi.tachidesk.manga.model.dataclass.ChapterVisualAnalysisState
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionComparisonPageTable
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionComparisonTable
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionTable
 import suwayomi.tachidesk.manga.model.table.toDataClass
 import suwayomi.tachidesk.test.ApplicationTest
 import suwayomi.tachidesk.test.clearTables
+import yominexus.core.ChapterRevisionArchiveArtifacts
+import yominexus.core.ChapterRevisionArchiveManifest
+import yominexus.core.ChapterRevisionArchiveManifestCodec
+import yominexus.core.ChapterRevisionArchiveManifestVisualAnalysis
+import yominexus.core.ChapterRevisionCbz
+import yominexus.core.ChapterRevisionComparisonState
+import yominexus.core.ChapterRevisionDiscoveryReason
+import yominexus.core.ChapterRevisionMetadataField
+import yominexus.core.ChapterRevisionPageAccessException
+import yominexus.core.ChapterRevisionPageAlignmentState
+import yominexus.core.ChapterRevisionPageImages
 import yominexus.core.ChapterRevisionStaging
+import yominexus.core.ChapterRevisionThumbnailSide
+import yominexus.core.ChapterRevisionThumbnails
+import yominexus.core.ChapterRevisionVisualComparison
+import yominexus.core.ChapterVisualAnalysisFailure
+import yominexus.core.ChapterVisualAnalysisState
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -1149,7 +1159,7 @@ class ChapterRevisionVisualAnalysisTest : ApplicationTest() {
         // the portable manifest
         assertEquals(ChapterVisualAnalysisFailure.BASELINE_MISSING.name, audit.failureCategory)
         assertFalse(audit.failureCategory!!.contains('/'))
-        assertFalse(audit.failureCategory.contains('\\'))
+        assertFalse(audit.failureCategory!!.contains('\\'))
     }
 
     @Test

@@ -38,7 +38,14 @@ Prowl remains independently maintained. Reconciliation does not import the priva
 
 ## 2. Kotlin archive boundary
 
-Start with `ChapterRevisionSourceAccess`. It already fetches fresh chapter pages directly from the extension instead of reading an older download. Replace the Suwayomi revision and Mihon page types at the boundary. Keep acquisition claims, staging, retry, validation, and revision decisions on the archive side. Run both components in the existing process first.
+The `core` module holds the archive code that does not depend on Suwayomi or Mihon types. It runs inside the server process.
+
+Done:
+
+- Chapter pages come from a `ChapterSource`. `SuwayomiChapterSource` implements it with the installed extensions.
+- Staging, validation, page analysis, thumbnails, the archive format and the rclone checks are in `core`.
+
+Still in the server: the revision tables and decisions, the workers, sweeps, audits, publication, delivery and Komga. They share tables, settings and the application folders with Suwayomi, so each needs its own boundary first.
 
 ## 3. Suwayomi gRPC adapter
 

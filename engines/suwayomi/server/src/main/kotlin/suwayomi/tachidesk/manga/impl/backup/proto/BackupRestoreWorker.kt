@@ -18,7 +18,6 @@ import org.jetbrains.exposed.v1.core.inList
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import suwayomi.tachidesk.manga.impl.ArchiveBootstrap
-import suwayomi.tachidesk.manga.impl.ChapterRevisionWorkerLoop
 import suwayomi.tachidesk.manga.impl.backup.BackupFlags
 import suwayomi.tachidesk.manga.impl.backup.proto.ProtoBackupValidator.ValidationResult
 import suwayomi.tachidesk.manga.impl.backup.proto.handlers.BackupCategoryHandler
@@ -38,6 +37,7 @@ import suwayomi.tachidesk.manga.model.table.MangaTable
 import suwayomi.tachidesk.server.ApplicationDirs
 import suwayomi.tachidesk.server.user.ARCHIVE_OWNER_ID
 import uy.kohesive.injekt.injectLazy
+import yominexus.core.ChapterRevisionWorkerLoop
 import java.io.File
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
