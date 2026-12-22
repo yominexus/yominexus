@@ -150,7 +150,9 @@ const MangaButtonsContainer = styled('div')(({ theme }) => ({
 
 const OpenSourceButton = ({ url }: { url?: string | null }) => {
     const { t } = useLingui();
+    // YN -->
     const getWebViewUrl = useWebViewUrl();
+    // YN <--
 
     return (
         <ButtonGroup>
@@ -172,7 +174,9 @@ const OpenSourceButton = ({ url }: { url?: string | null }) => {
                     size="medium"
                     disabled={!url}
                     component={Link}
+                    // YN -->
                     href={url ? getWebViewUrl(url) : undefined}
+                    // YN <--
                     target="_blank"
                     rel="noreferrer"
                     variant="outlined"

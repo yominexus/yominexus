@@ -61,6 +61,7 @@ class BackupRestoreNotificationTest : ApplicationTest() {
                 CoroutineScope(Dispatchers.Unconfined).launch(start = CoroutineStart.UNDISPATCHED) {
                     flow.first {
                         id.get()?.let { restoreId ->
+                            // YN -->
                             when (ProtoBackupImport.getRestoreState(restoreId, userId)) {
                                 ProtoBackupImport.BackupRestoreState.Success,
                                 ProtoBackupImport.BackupRestoreState.Failure,
@@ -68,11 +69,14 @@ class BackupRestoreNotificationTest : ApplicationTest() {
 
                                 else -> false
                             }
+                            // YN <--
                         } ?: false
                     }
                     terminal.complete(Unit)
                 }
+            // YN -->
             input.release.countDown()
+            // YN <--
             var response: CompletableFuture<BackupMutation.RestoreBackupPayload>? = null
             mockkObject(ProtoBackupImport)
             try {
@@ -92,7 +96,9 @@ class BackupRestoreNotificationTest : ApplicationTest() {
                                 drainNotifications()
                             }
                         }
+                        // YN -->
                         assertEquals(ProtoBackupImport.BackupRestoreState.Success, ProtoBackupImport.getRestoreState(restoreId, userId))
+                        // YN <--
                         assertEquals(0, flow.subscriptionCount.value)
                         assertTrue(flow.replayCache.isEmpty())
                         drained.complete(restoreId)
@@ -148,8 +154,10 @@ class BackupRestoreNotificationTest : ApplicationTest() {
             try {
                 restoreId = ProtoBackupImport.restore(userId, input, flags)
 
+                // YN -->
                 assertEquals(ProtoBackupImport.BackupRestoreState.Idle, ProtoBackupImport.getRestoreState(restoreId, userId))
                 assertTrue(input.started.isCompleted)
+                // YN <--
             } finally {
                 mutex.unlock()
                 if (restoreId != null) {
@@ -162,23 +170,31 @@ class BackupRestoreNotificationTest : ApplicationTest() {
                     }
                 }
             }
+            // YN -->
             assertEquals(ProtoBackupImport.BackupRestoreState.Success, ProtoBackupImport.getRestoreState(assertNotNull(restoreId), userId))
+            // YN <--
         }
     }
 
+    // YN -->
     @Test
     fun idleRestoreReturnsItsQueuedStatusWithoutWaitingForWorkerProgress() {
+        // YN <--
         withUser { userId ->
             val input = GatedInput(ProtoBackupExport.createBackup(userId, flags).use { it.readBytes() })
             val id = AtomicReference<String?>()
             val idleDrained = CompletableDeferred<String>()
             val wrapperFinished = CountDownLatch(1)
             val flow = ProtoBackupImport.notifyFlow
+            // YN -->
             val mutex = importerMutex()
+            // YN <--
             var response: CompletableFuture<BackupMutation.RestoreBackupPayload>? = null
+            // YN -->
             var mutexHeld = true
             input.release.countDown()
             runBlocking { mutex.lock() }
+            // YN <--
             mockkObject(ProtoBackupImport)
             try {
                 every {
@@ -193,7 +209,9 @@ class BackupRestoreNotificationTest : ApplicationTest() {
                                 drainNotifications()
                             }
                         }
+                        // YN -->
                         assertEquals(ProtoBackupImport.BackupRestoreState.Idle, ProtoBackupImport.getRestoreState(restoreId, userId))
+                        // YN <--
                         assertEquals(0, flow.subscriptionCount.value)
                         assertTrue(flow.replayCache.isEmpty())
                         idleDrained.complete(restoreId)
@@ -209,9 +227,11 @@ class BackupRestoreNotificationTest : ApplicationTest() {
                     )
                 response = pending
                 val restoreId = runBlocking { withTimeout(5.seconds) { idleDrained.await() } }
+                // YN: upstream code removed
                 val payload = pending.get(15, TimeUnit.SECONDS)
 
                 assertEquals(restoreId, payload.id)
+                // YN -->
                 assertEquals(BackupRestoreState.IDLE, assertNotNull(payload.status).state)
                 assertEquals(0, flow.subscriptionCount.value)
                 assertTrue(flow.replayCache.isEmpty())
@@ -219,14 +239,19 @@ class BackupRestoreNotificationTest : ApplicationTest() {
                 mutexHeld = false
                 runBlocking { withTimeout(5.seconds) { importerMutex().withLock { } } }
                 assertEquals(ProtoBackupImport.BackupRestoreState.Success, ProtoBackupImport.getRestoreState(restoreId, userId))
+                // YN <--
             } finally {
+                // YN -->
                 if (mutexHeld) mutex.unlock()
+                // YN <--
                 try {
                     input.release.countDown()
                     response?.cancel(true)
                     runBlocking {
                         withTimeout(5.seconds) {
+                            // YN -->
                             if (id.get() != null) importerMutex().withLock { }
+                            // YN <--
                             drainNotifications()
                         }
                     }

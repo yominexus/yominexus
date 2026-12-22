@@ -79,7 +79,9 @@ export const ChapterActionMenuItems = ({
     selectable = true,
 }: Props) => {
     const { t } = useLingui();
+    // YN -->
     const getWebViewUrl = useWebViewUrl();
+    // YN <--
 
     const isSingleMode = !!chapter;
     const { isDownloaded, isRead, isBookmarked } = chapter ?? STABLE_EMPTY_OBJECT;
@@ -197,7 +199,9 @@ export const ChapterActionMenuItems = ({
                         Icon={IconWebView}
                         disabled={!chapter!.realUrl}
                         onClick={() => {
+                            // YN -->
                             window.open(getWebViewUrl(chapter!.realUrl!), '_blank', 'noopener,noreferrer');
+                            // YN <--
                             onClose();
                         }}
                         title={t`Open in WebView`}

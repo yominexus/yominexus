@@ -18,8 +18,10 @@ ktlint = "1.8.0"
 koin = "4.2.2"
 moko = "0.26.4"
 jcef = "144.0.15-g72717cf-chromium-144.0.7559.172-api-1.21-262-b37"
+# YN -->
 chrome-devtools = "8.3.0-1589152"
 ktor = "3.3.3"
+# YN <--
 
 [libraries]
 # Kotlin
@@ -164,9 +166,11 @@ cronUtils = "com.cronutils:cron-utils:9.2.1"
 
 # Webview
 jcef = { module = "org.jetbrains.intellij.deps.jcef:jcef", version.ref = "jcef" }
+# YN -->
 chrome-devtools-kotlin = { module = "org.hildan.chrome:chrome-devtools-kotlin", version.ref = "chrome-devtools" }
 ktor-client-cio = { module = "io.ktor:ktor-client-cio", version.ref = "ktor" }
 ktor-client-websockets = { module = "io.ktor:ktor-client-websockets", version.ref = "ktor" }
+# YN <--
 
 # User
 bcrypt = "at.favre.lib:bcrypt:0.10.2"

@@ -41,7 +41,9 @@ const DEFAULT_MANGA = { ...FALLBACK_MANGA, title: '' };
 
 const BaseReaderOverlayHeaderMobile = ({ isVisible, ref }: MobileHeaderProps & { ref?: Ref<HTMLDivElement> }) => {
     const { t } = useLingui();
+    // YN -->
     const getWebViewUrl = useWebViewUrl();
+    // YN <--
     const popupState = usePopupState({ popupId: 'reader-overlay-more-menu', variant: 'popover' });
     const currentChapter = useReaderChaptersStore('currentChapter');
 
@@ -109,7 +111,9 @@ const BaseReaderOverlayHeaderMobile = ({ isVisible, ref }: MobileHeaderProps & {
                     <MenuItem
                         component={Link}
                         disabled={!realUrl}
+                        // YN -->
                         href={realUrl ? getWebViewUrl(realUrl) : ''}
+                        // YN <--
                         rel="noreferrer"
                         target="_blank"
                     >

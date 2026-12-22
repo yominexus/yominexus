@@ -187,7 +187,9 @@ object ProtoBackupExport : ProtoBackupBase() {
                     BackupCategoryHandler.backup(userId, flags),
                     BackupSourceHandler.backup(userId, backupMangas, flags),
                     BackupGlobalMetaHandler.backup(userId, flags),
+                    // YN -->
                     BackupSettingsHandler.backup(flags, userId),
+                    // YN <--
                     BackupUserSettingsHandler.backup(flags, userId),
                 )
             }

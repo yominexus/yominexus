@@ -779,7 +779,9 @@ object Extension {
 
         val result = installExtension(pkgName, true)
 
+        // YN -->
         ExtensionsList.updateMap.remove(pkgName, targetExtension)
+        // YN <--
 
         return result
     }

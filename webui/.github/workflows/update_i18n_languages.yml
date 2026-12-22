@@ -3,7 +3,9 @@ name: update_i18n_languages.yml
 on:
   push:
     branches:
+      # YN -->
       - dev
+      # YN <--
   workflow_dispatch:
 
 jobs:
@@ -19,17 +21,23 @@ jobs:
           git config --global user.name "github-actions[bot]"
           git config --global user.email "github-actions[bot]@users.noreply.github.com"
 
+      # YN -->
       - name: Checkout dev branch
+      # YN <--
         uses: actions/checkout@v4
         with:
+          # YN -->
           ref: dev
           path: dev
+          # YN <--
           fetch-depth: 0
 
       - name: Set up NodeJs
         uses: actions/setup-node@v4
         with:
+          # YN -->
           node-version-file: './dev/.nvmrc'
+          # YN <--
 
       - uses: pnpm/action-setup@v4.2.0
         name: Install pnpm
@@ -45,19 +53,25 @@ jobs:
 
       - name: Install dependencies
         run: |
+          # YN -->
           cd dev
           pnpm install --frozen-lockfile
+          # YN <--
 
       - name: Update i18n resources
         run: |
+          # YN -->
           cd dev
+          # YN <--
           echo "WEBLATE_TOKEN=${{ secrets.MY_SECRET }}" > .env
           pnpm i18n:gen-resources
           pnpm manga:gen-type-tags
 
       - name: Push changes
         run: |
+          # YN -->
           cd dev
           git push origin HEAD:dev
+          # YN <--
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -102,7 +102,9 @@ const getLogFilesCleanupDisplayValue = (ttl: number): string => {
 
 export const ServerSettings = () => {
     const { t } = useLingui();
+    // YN -->
     const isArchiveOwner = useIsArchiveOwner();
+    // YN <--
 
     useAppTitle(t`Server`);
 
@@ -705,6 +707,7 @@ export const ServerSettings = () => {
                     handleChange={(value) => updateUserSetting('opdsCbzMimetype', value)}
                 />
             </List>
+            {/* YN --> */}
             {isArchiveOwner && (
                 <List
                     subheader={
@@ -726,6 +729,7 @@ export const ServerSettings = () => {
                     />
                 </List>
             )}
+            {/* YN <-- */}
             <KoreaderSyncSettings
                 settings={userSettings}
                 serverAddress={koreaderSyncStatus.serverAddress}
@@ -819,6 +823,7 @@ export const ServerSettings = () => {
                     disabled={!serverSettings.useHikariConnectionPool}
                 />
             </List>
+            {/* YN --> */}
             <List
                 subheader={
                     <ListSubheader component="div" id="server-settings-extensions">
@@ -838,6 +843,7 @@ export const ServerSettings = () => {
                     />
                 </ListItem>
             </List>
+            {/* YN <-- */}
             <List
                 subheader={
                     <ListSubheader component="div" id="server-settings-webview">

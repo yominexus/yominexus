@@ -30,5 +30,7 @@ export interface DecodedJwt<T extends object> {
 export interface TokenPayload {
     token: string;
     expireTimestamp: number;
+    // YN -->
     userId: number;
+    // YN <--
 }

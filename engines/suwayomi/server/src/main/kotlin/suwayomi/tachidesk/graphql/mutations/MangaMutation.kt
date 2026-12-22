@@ -52,6 +52,7 @@ class MangaMutation {
 
     data class UpdateMangaPatch(
         val inLibrary: Boolean? = null,
+        // YN -->
         val acquisitionPolicy: MangaAcquisitionPolicy? = null,
         /** true clears the per-series override so the series inherits the configurable global default */
         val inheritAcquisitionPolicy: Boolean? = null,
@@ -63,6 +64,7 @@ class MangaMutation {
         val acceptedRevisionRetention: Int? = null,
         /** true clears the per-series override so the series inherits the global default again */
         val inheritAcceptedRevisionRetention: Boolean? = null,
+        // YN <--
     )
 
     data class UpdateMangaPayload(
@@ -93,6 +95,7 @@ class MangaMutation {
         ids: List<Int>,
         patch: UpdateMangaPatch,
     ) {
+        // YN -->
         require(ChapterRevision.isValidAcceptedRevisionRetentionOverride(patch.acceptedRevisionRetention)) {
             "acceptedRevisionRetention must be -1 (unlimited), 0 or greater, but was ${patch.acceptedRevisionRetention}"
         }
@@ -106,8 +109,10 @@ class MangaMutation {
             patch.acquisitionPolicy != null || patch.inheritAcquisitionPolicy == true ||
                 patch.acceptedRevisionRetention != null || patch.inheritAcceptedRevisionRetention == true
         require(userId == ARCHIVE_OWNER_ID || !modifiesArchivePolicy) { "Only the built-in admin can change shared archive policy" }
+        // YN <--
 
         transaction {
+            // YN -->
             if (patch.inLibrary != null) {
                 val now = Instant.now().epochSecond
                 MangaUserTable.batchUpsert(ids, MangaUserTable.user, MangaUserTable.manga) { mangaId ->
@@ -125,6 +130,7 @@ class MangaMutation {
                     if (patch.inheritAcceptedRevisionRetention == true) update[acceptedRevisionRetention] = null
                 }
             }
+            // YN <--
         }.apply {
             if (patch.inLibrary != null) {
                 transaction {
@@ -146,12 +152,14 @@ class MangaMutation {
             }
         }
 
+        // YN -->
         if (patch.acceptedRevisionRetention != null || patch.inheritAcceptedRevisionRetention == true) {
             // A per-series override only moves revisions of the changed series in or out of the
             // retention window, so only their published identities are reconciled instead of sweeping
             // the whole library.
             ChapterRevisionRetentionExecutor.requestMangas(ids)
         }
+        // YN <--
     }
 
     @RequireAuth

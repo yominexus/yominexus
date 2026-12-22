@@ -45,6 +45,8 @@ object MangaTable : IntIdTable() {
 
     val updateStrategy = varchar("update_strategy", 256).default(UpdateStrategy.ALWAYS_UPDATE.name)
 
+    // YN -->
+
     /** Admin-owned shared archive enrollment, mirrored from the built-in admin's MangaUser row. */
     val inLibrary = bool("in_library").default(false)
     val inLibraryAt = long("in_library_at").default(0)
@@ -58,9 +60,12 @@ object MangaTable : IntIdTable() {
      * count.
      */
     val acceptedRevisionRetention = integer("accepted_revision_retention").nullable()
+    // YN <--
 
     val memo = jsonObject("memo")
 }
+
+// YN -->
 
 /**
  * The per-series acquisition policy override exactly as stored; null means the series inherits the
@@ -83,6 +88,7 @@ fun MangaTable.toDataClass(mangaEntry: ResultRow): MangaDataClass {
     val acquisitionPolicyOverride = mangaEntry.storedAcquisitionPolicyOverride()
 
     return MangaDataClass(
+// YN <--
         id = mangaEntry[this.id].value,
         sourceId = mangaEntry[sourceReference].toString(),
         url = mangaEntry[url],
@@ -99,11 +105,13 @@ fun MangaTable.toDataClass(mangaEntry: ResultRow): MangaDataClass {
         lastFetchedAt = mangaEntry[lastFetchedAt],
         chaptersLastFetchedAt = mangaEntry[chaptersLastFetchedAt],
         updateStrategy = UpdateStrategy.valueOf(mangaEntry[updateStrategy]),
+        // YN -->
         inLibrary = mangaEntry[inLibrary],
         inLibraryAt = mangaEntry[inLibraryAt],
         acquisitionPolicy = acquisitionPolicyOverride.effectiveAcquisitionPolicy(),
         acquisitionPolicyOverride = acquisitionPolicyOverride,
         acceptedRevisionRetention = mangaEntry[acceptedRevisionRetention],
+        // YN <--
         memo = mangaEntry[memo],
     )
 }

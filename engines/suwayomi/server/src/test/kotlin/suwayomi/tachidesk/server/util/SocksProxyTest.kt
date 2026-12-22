@@ -16,19 +16,25 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+// YN -->
 class SocksProxyTest {
+// YN <--
     @Test
     fun `builds proxy urls and rejects invalid enabled settings`() {
+        // YN -->
         assertNull(buildSocksProxyUrl(false, 5, "bad host", "bad port"))
         assertEquals("socks4://proxy.example:1080", buildSocksProxyUrl(true, 4, "proxy.example", "1080"))
         assertEquals("socks5://127.0.0.1:1080", buildSocksProxyUrl(true, 5, "127.0.0.1", "1080"))
         assertEquals("socks5://[::1]:1080", buildSocksProxyUrl(true, 5, "::1", "1080"))
         assertFailsWith<IllegalStateException> { buildSocksProxyUrl(true, 5, "bad/host", "1080") }
         assertFailsWith<IllegalStateException> { buildSocksProxyUrl(true, 5, "127.0.0.1", "65536") }
+        // YN <--
     }
 
+    // YN -->
     @Test
     fun `a proxied request keeps the session it was given`() {
+        // YN <--
         val direct =
             CFClearance.FlareSolverRequest(
                 cmd = "request.get",
@@ -39,16 +45,21 @@ class SocksProxyTest {
         assertEquals(direct, with(CFClearance) { direct.withRequestProxy(null) })
 
         val proxied = with(CFClearance) { direct.withRequestProxy("socks5://127.0.0.1:1080") }
+        // YN: upstream code removed
         assertEquals("socks5://127.0.0.1:1080", proxied.proxy?.url)
+        // YN -->
         // The proxy is the request's egress and the session is the serialization of that egress's
         // work, so applying one does not discard the other: dropping the session here turned both
         // of its settings off whenever the SOCKS proxy was enabled.
         assertEquals("suwayomi", proxied.session)
         assertEquals(30, proxied.sessionTtlMinutes)
+        // YN <--
 
         val encoded = Json { explicitNulls = false }.encodeToString(proxied)
+        // YN -->
         assertTrue("\"session\":\"suwayomi\"" in encoded, encoded)
         assertTrue("\"session_ttl_minutes\":30" in encoded, encoded)
         assertTrue("\"proxy\":{\"url\":\"socks5://127.0.0.1:1080\"}" in encoded, encoded)
+        // YN <--
     }
 }

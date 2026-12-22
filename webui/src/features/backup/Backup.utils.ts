@@ -22,8 +22,11 @@ export const convertToAutoBackupFlags = (flags: BackupFlagInclusionState): AutoB
     autoBackupIncludeHistory: flags.includeHistory,
     autoBackupIncludeManga: flags.includeManga,
     autoBackupIncludeServerSettings: flags.includeServerSettings,
+    // YN: upstream code removed
     autoBackupIncludeUserSettings: flags.includeUserSettings,
+    // YN -->
     autoBackupIncludeTracking: flags.includeTracking,
+    // YN <--
 });
 
 export const convertToBackupFlags = (flags: AutoBackupFlagInclusionState): BackupFlagInclusionState => ({
@@ -33,8 +36,11 @@ export const convertToBackupFlags = (flags: AutoBackupFlagInclusionState): Backu
     includeHistory: flags.autoBackupIncludeHistory,
     includeManga: flags.autoBackupIncludeManga,
     includeServerSettings: flags.autoBackupIncludeServerSettings,
+    // YN: upstream code removed
     includeUserSettings: flags.autoBackupIncludeUserSettings,
+    // YN -->
     includeTracking: flags.autoBackupIncludeTracking,
+    // YN <--
 });
 
 const getIncludeExcludeText = (count: number, allCount: number, specificText: string): string => {

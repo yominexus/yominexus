@@ -9,6 +9,7 @@ package suwayomi.tachidesk.server.util
 
 import okhttp3.HttpUrl
 
+// YN -->
 internal fun buildSocksProxyUrl(
     enabled: Boolean,
     version: Int,
@@ -16,6 +17,7 @@ internal fun buildSocksProxyUrl(
     port: String,
 ): String? {
     if (!enabled) return null
+// YN <--
 
     val scheme =
         when (version) {

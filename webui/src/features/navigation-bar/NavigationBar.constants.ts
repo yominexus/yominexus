@@ -88,6 +88,7 @@ const NAVIGATION_BAR_BASE_ITEMS = [
             };
         },
     },
+    // YN -->
     {
         path: AppRoutes.archive.path,
         title: msg`Archive`,
@@ -96,6 +97,7 @@ const NAVIGATION_BAR_BASE_ITEMS = [
         show: 'both',
         moreGroup: NavBarItemMoreGroup.GENERAL,
     },
+    // YN <--
 ] as const satisfies RestrictedNavBarItem<'both'>[];
 
 const NAVIGATION_BAR_DESKTOP_ITEMS = [

@@ -27,8 +27,10 @@ fun Table.jsonObject(name: String): Column<JsonObject> =
         JsonObjectColumn(unlimitedVarcharType()),
     )
 
+// YN -->
 fun Table.jsonObjectText(name: String): Column<JsonObject> =
     registerColumn(
         name,
         JsonObjectColumn(TextColumnType()),
     )
+// YN <--

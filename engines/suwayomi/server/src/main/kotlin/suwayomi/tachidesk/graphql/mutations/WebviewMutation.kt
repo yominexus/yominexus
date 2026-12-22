@@ -16,11 +16,13 @@ import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.Path
 import kotlin.io.path.deleteRecursively
 
+// YN -->
 @OptIn(ExperimentalPathApi::class)
 class WebviewMutation internal constructor(
     private val browser: WebViewBrowser,
 ) {
     constructor() : this(WebViewBrowser())
+// YN <--
 
     private val applicationDirs by lazy { Injekt.get<ApplicationDirs>() }
 
@@ -44,6 +46,7 @@ class WebviewMutation internal constructor(
         )
     }
 
+    // YN -->
     data class OpenWebViewInput(
         val clientMutationId: String? = null,
         val url: String,
@@ -100,4 +103,5 @@ class WebviewMutation internal constructor(
                 closed = browser.close(input?.tab?.let { WebViewBrowser.validateTabId(it) }),
             )
         }
+    // YN <--
 }

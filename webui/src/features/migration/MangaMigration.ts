@@ -297,11 +297,13 @@ export class MangaMigration {
             copy: () =>
                 [
                     requestManager.updateManga(mangaToMigrateTo.id, {
+                        // YN -->
                         updateManga: {
                             inLibrary: true,
                             inheritAcceptedRevisionRetention: false,
                             inheritAcquisitionPolicy: false,
                         },
+                        // YN <--
                         updateMangaCategories: migrateCategories
                             ? {
                                   addToCategories: mangaToMigrateFrom.categories?.nodes.map((category) => category.id),
@@ -332,11 +334,13 @@ export class MangaMigration {
                 mode === 'migrate'
                     ? [
                           requestManager.updateManga(mangaToMigrateFrom.id, {
+                              // YN -->
                               updateManga: {
                                   inLibrary: false,
                                   inheritAcceptedRevisionRetention: false,
                                   inheritAcquisitionPolicy: false,
                               },
+                              // YN <--
                               updateMangaCategories: removeMangaFromCategories ? { clearCategories: true } : undefined,
                           }).response,
                       ]

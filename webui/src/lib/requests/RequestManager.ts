@@ -780,6 +780,7 @@ export class RequestManager {
     }
 
     public getWebviewUrl(url: string): string {
+        // YN -->
         // The WebView page reads the token from the query string and passes it as the WebSocket
         // subprotocol, because browsers cannot set headers on a WebSocket handshake. Without it
         // the socket is unauthenticated and the page asks for a login even though the app is
@@ -787,6 +788,7 @@ export class RequestManager {
         const token = AuthManager.getAccessToken();
         const query = token ? `?token=${encodeURIComponent(token)}` : '';
         return `${this.getValidUrlFor('webview')}${query}#${url}`;
+        // YN <--
     }
 
     public clearBrowseCacheFor(sourceId: string) {
@@ -3672,6 +3674,7 @@ export class RequestManager {
         return this.doRequest(GQLMethod.USE_QUERY, GET_RESTORE_STATUS, { id }, options);
     }
 
+    // YN -->
     public useGetArchiveOverview(
         options?: QueryHookOptions<GetArchiveOverviewQuery, GetArchiveOverviewQueryVariables>,
     ): AbortableApolloUseQueryResponse<GetArchiveOverviewQuery, GetArchiveOverviewQueryVariables> {
@@ -4636,6 +4639,7 @@ export class RequestManager {
             options,
         );
     }
+    // YN <--
 
     public startDownloads(
         options?: MutationOptions<StartDownloaderMutation, StartDownloaderMutationVariables>,
@@ -5373,6 +5377,7 @@ export class RequestManager {
         return this.doRequest(GQLMethod.USE_MUTATION, WEBVIEW_CLEAR_CACHE_COOKIES, {}, options);
     }
 
+    // YN -->
     public useGetWebViewTabs(
         options?: QueryHookOptions<GetWebViewTabsQuery, GetWebViewTabsQueryVariables>,
     ): AbortableApolloUseQueryResponse<GetWebViewTabsQuery, GetWebViewTabsQueryVariables> {
@@ -5390,6 +5395,7 @@ export class RequestManager {
     ): AbortableApolloUseMutationResponse<CloseWebViewMutation, CloseWebViewMutationVariables> {
         return this.doRequest(GQLMethod.USE_MUTATION, CLOSE_WEB_VIEW, undefined, options);
     }
+    // YN <--
 }
 
 export const requestManager = new RequestManager();

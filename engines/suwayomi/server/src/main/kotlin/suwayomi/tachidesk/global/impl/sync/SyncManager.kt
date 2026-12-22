@@ -430,15 +430,19 @@ object SyncManager {
             setLastSyncState(userId, SyncState.Restoring(startInstant, restoreId))
 
             ProtoBackupImport.notifyFlow.first {
+                // YN -->
                 val restoreState = ProtoBackupImport.getRestoreState(restoreId, userId)
+                // YN <--
 
                 restoreState == ProtoBackupImport.BackupRestoreState.Success ||
                     restoreState == ProtoBackupImport.BackupRestoreState.Failure
             }
 
+            // YN -->
             if (ProtoBackupImport.getRestoreState(restoreId, userId) == ProtoBackupImport.BackupRestoreState.Success) {
                 markSyncSchema(userId, converge)
             }
+            // YN <--
 
             // update the sync timestamp
             finishWithSuccess(userId, startInstant, periodic, pushedAt = startInstant)

@@ -36,6 +36,8 @@ object ExtensionsList {
 
     var lastUpdateCheck: Long = 0
 
+    // YN -->
+    // YN <--
     @Volatile
     var updateMap = ConcurrentHashMap<String, ExtensionInfo>()
 
@@ -97,7 +99,9 @@ object ExtensionsList {
 
     private suspend fun updateExtensionDatabase(foundExtensions: List<ExtensionInfo>) {
         updateExtensionDatabaseMutex.withLock {
+            // YN -->
             val availableUpdates = ConcurrentHashMap<String, ExtensionInfo>()
+            // YN <--
             transaction {
                 val uniqueExtensions =
                     foundExtensions
@@ -172,7 +176,9 @@ object ExtensionsList {
                                         foundExtension.versionCode > extensionRecord[ExtensionTable.versionCode] -> {
                                             // there is an update
                                             this[ExtensionTable.hasUpdate] = true
+                                            // YN -->
                                             availableUpdates[foundExtension.pkgName] = foundExtension
+                                            // YN <--
                                         }
 
                                         foundExtension.versionCode < extensionRecord[ExtensionTable.versionCode] -> {
@@ -244,7 +250,9 @@ object ExtensionsList {
                     ExtensionTable.deleteWhere { ExtensionTable.pkgName inList removeExtensions }
                 }
             }
+            // YN -->
             updateMap = availableUpdates
+            // YN <--
         }
     }
 }

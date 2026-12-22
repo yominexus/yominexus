@@ -51,11 +51,13 @@ export const ServerUpdateChecker = () => {
     const selectedServerChannelInfo = serverUpdateCheckData?.checkForServerUpdates?.find(
         (channel) => channel.channel === aboutServer?.buildType,
     );
+    // YN -->
     const version = aboutServer?.releaseVersion ?? aboutServer?.version;
     const isServerUpdateAvailable =
         !!aboutServer?.releaseVersion &&
         !!selectedServerChannelInfo?.tag &&
         selectedServerChannelInfo.tag !== aboutServer.releaseVersion;
+    // YN <--
 
     const updateChecker = useUpdateChecker(
         'server',
@@ -63,7 +65,9 @@ export const ServerUpdateChecker = () => {
         selectedServerChannelInfo?.tag,
     );
 
+    // YN -->
     const changelogUrl = 'https://github.com/yominexus/yominexus/releases';
+    // YN <--
 
     const isSameAsCurrent = !version || !serverVersion || serverVersion === version;
 
@@ -123,9 +127,11 @@ export const ServerUpdateChecker = () => {
                 <DialogContentText>{t`Server was updated to version ${version} (${aboutServer?.buildType})`}</DialogContentText>
             </DialogContent>
             <DialogActions>
+                {/* YN --> */}
                 <Button href={changelogUrl} target="_blank" rel="noreferrer">
                     {t`Changelog`}
                 </Button>
+                {/* YN <-- */}
                 <Button
                     onClick={() => {
                         setServerVersion(version);

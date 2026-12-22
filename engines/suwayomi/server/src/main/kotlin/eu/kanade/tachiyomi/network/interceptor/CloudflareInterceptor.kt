@@ -218,15 +218,19 @@ object CFClearance {
     private val logger = KotlinLogging.logger {}
     private val network: NetworkHelper by injectLazy()
 
+    // YN -->
+
     /**
      * Base client for solver calls, made direct: the solver is reached on an internal name, which
      * the server's own SOCKS proxy setting would otherwise send to the upstream proxy instead.
      */
     private val directClient by lazy { network.client.asDirectClient() }
+    // YN <--
 
     private val client by lazy {
         @Suppress("OPT_IN_USAGE")
         serverConfig.flareSolverrTimeout
+            // YN -->
             .map { timeoutInt ->
                 val timeout = timeoutInt.seconds
                 directClient
@@ -237,13 +241,17 @@ object CFClearance {
             }
             // The initial value is direct already, so a call made before the flow emits is not proxied.
             .stateIn(GlobalScope, SharingStarted.Eagerly, directClient)
+        // YN <--
     }
     private val json: Json by injectLazy()
     private val jsonMediaType = "application/json".toMediaType()
     private val mutex = Mutex()
 
+    // YN -->
+
     /** The wording the solver uses to refuse a session that belongs to another egress. */
     private const val SESSION_BOUND_ELSEWHERE = "is bound to a different egress"
+    // YN <--
 
     sealed class Result {
         data class CloudflareBypassed(
@@ -274,6 +282,7 @@ object CFClearance {
     }
 
     @Serializable
+    // YN -->
     data class FlareSolverCookie(
         val name: String,
         val value: String,
@@ -284,6 +293,7 @@ object CFClearance {
     ) {
         constructor(cookie: Cookie) : this(cookie.name, cookie.value, cookie.domain, cookie.path, cookie.secure, cookie.httpOnly)
     }
+    // YN <--
 
     @Serializable
     data class FlareSolverProxy(
@@ -304,6 +314,8 @@ object CFClearance {
         val postData: String? = null, // only used with cmd 'request.post'
     )
 
+    // YN -->
+
     /**
      * The request with the configured proxy applied, keeping the session it already carries: the
      * proxy selects the egress and the session serializes that egress's work, so one must not
@@ -311,6 +323,7 @@ object CFClearance {
      */
     internal fun FlareSolverRequest.withRequestProxy(proxyUrl: String?): FlareSolverRequest =
         proxyUrl?.let { copy(proxy = FlareSolverProxy(it)) } ?: this
+    // YN <--
 
     @Serializable
     data class FlareSolverSolutionCookie(
@@ -351,6 +364,7 @@ object CFClearance {
         onlyCookies: Boolean,
     ): FlareSolverResponse {
         val timeout = serverConfig.flareSolverrTimeout.value.seconds
+        // YN -->
         val socksProxy =
             buildSocksProxyUrl(
                 serverConfig.socksProxyEnabled.value,
@@ -423,6 +437,7 @@ object CFClearance {
 
     /** Whether the reply is the solver refusing the session because it belongs to another egress. */
     private fun String.refusedTheSession(): Boolean = SESSION_BOUND_ELSEWHERE in this
+    // YN <--
 
     fun requestWithFlareSolverr(
         flareSolverResponse: FlareSolverResponse,

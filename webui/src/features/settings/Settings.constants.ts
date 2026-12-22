@@ -143,11 +143,13 @@ const WEB_UI_FLAVOR_TO_TRANSLATION: { [flavor in WebUiFlavor]: SelectSettingValu
         description: msg`A preview focused web frontend built with svelte`,
         disclaimer: msg`After changing this setting go to the "About" page and check for a webUI update and install it`,
     },
+    // YN -->
     [WebUiFlavor.Tsumiru]: {
         text: msg`Tsumiru`,
         description: msg`Use the Tsumiru WebUI`,
         disclaimer: msg`After changing this setting go to the "About" page and check for a webUI update and install it`,
     },
+    // YN <--
     [WebUiFlavor.Custom]: {
         text: msg`Custom`,
         description: msg`Use a custom WebUI.\nTo use a custom WebUI replace the content of the "webUI" directory in the root directory on the server with the files of the custom WebUI`,
@@ -370,7 +372,9 @@ export const SYNC_INTERVAL_SELECT_VALUES_WITH_CUSTOM: SelectSettingValue<string>
 
 export const SYNC_SETTINGS_HIDDEN_BACKUP_FLAGS = [
     'includeServerSettings',
+    // YN -->
     'includeUserSettings',
+    // YN <--
     'includeClientData',
 ] as const satisfies BackupFlag[];
 

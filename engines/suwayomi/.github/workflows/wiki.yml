@@ -4,7 +4,9 @@ on:
   workflow_dispatch:
   push:
     branches:
+      # YN -->
       - main
+      # YN <--
     paths: [docs/**, .github/workflows/wiki.yml]
 
 concurrency:

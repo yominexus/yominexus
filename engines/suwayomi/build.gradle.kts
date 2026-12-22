@@ -22,8 +22,10 @@ allprojects {
     repositories {
         mavenCentral()
         google()
+        // YN -->
         // Match the stub snapshot to the Android classes this source implements.
         maven("https://raw.githubusercontent.com/Suwayomi/Suwayomi-Server/adb5578fe47f7098b861386635b53e5dec32ea46/")
+        // YN <--
         maven("https://jitpack.io")
         maven("https://jogamp.org/deployment/maven")
         maven("https://packages.jetbrains.team/maven/p/ij/intellij-dependencies")

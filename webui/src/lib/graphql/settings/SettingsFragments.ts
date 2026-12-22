@@ -78,7 +78,9 @@ export const SERVER_SETTINGS = gql`
         autoBackupIncludeHistory
         autoBackupIncludeManga
         autoBackupIncludeServerSettings
+        # YN -->
         autoBackupIncludeUserSettings
+        # YN <--
         autoBackupIncludeTracking
         autoBackupIncludeUserSettings
 
@@ -102,11 +104,14 @@ export const SERVER_SETTINGS = gql`
         useHikariConnectionPool
         hikariMaxPoolSize
 
+        # YN -->
         # Extensions
         autoUpdateExtensions
+        # YN <--
 
         # WebView
         kcefEnabled
+        # YN -->
         # CEF (embedded, default) or PROWL_VNC (the external browser service's browser)
         webViewProvider
 
@@ -123,5 +128,6 @@ export const SERVER_SETTINGS = gql`
         syncYomiApiKey
         syncYomiEnabled
         syncYomiHost
+        # YN <--
     }
 `;

@@ -195,10 +195,12 @@ export const AppRoutes = {
         match: 'updates',
         path: '/updates',
     },
+    // YN -->
     archive: {
         match: 'archive',
         path: '/archive',
     },
+    // YN <--
     history: {
         match: 'history',
         path: '/history',
@@ -240,10 +242,12 @@ export const AppRoutes = {
         match: '/more',
         path: '/more',
     },
+    // YN -->
     webView: {
         match: 'webview',
         path: (url: string) => UrlUtil.addParams('/webview', { [WebViewSearchParam.URL]: url }),
     },
+    // YN <--
 } as const satisfies TAppRoutes;
 
 type ExtractChildRouteStringPaths<T> = T extends { children: infer U } ? ExtractStringPaths<U[keyof U]> : never;

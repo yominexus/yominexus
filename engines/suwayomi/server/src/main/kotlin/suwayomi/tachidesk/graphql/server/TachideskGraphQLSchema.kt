@@ -94,7 +94,9 @@ class CustomSchemaGeneratorHooks : FlowSubscriptionSchemaGeneratorHooks() {
             manualWiring =
                 mapOf(
                     "requireAuth" to RequireAuthDirectiveWiring(),
+                    // YN -->
                     "requireArchiveOwner" to RequireArchiveOwnerDirectiveWiring(),
+                    // YN <--
                     "requirePermissions" to RequirePermissionsDirectiveWiring(),
                 ),
         )
@@ -128,22 +130,30 @@ object GraphQLSchemaProvider {
                     ),
                 queries =
                     listOf(
+                        // YN -->
                         TopLevelObject(ArchiveBootstrapQuery()),
+                        // YN <--
                         TopLevelObject(BackupQuery()),
+                        // YN -->
                         TopLevelObject(BackupRestoreQuery()),
                         TopLevelObject(CanonicalIdentityQuery()),
+                        // YN <--
                         TopLevelObject(CategoryQuery()),
                         TopLevelObject(ChapterQuery()),
+                        // YN -->
                         TopLevelObject(ChapterRevisionQuery()),
                         TopLevelObject(ChapterRevisionSweepQuery()),
                         TopLevelObject(ChapterIntegrityAuditQuery()),
                         TopLevelObject(ChapterRevisionRollbackQuery()),
+                        // YN <--
                         TopLevelObject(DownloadQuery()),
                         TopLevelObject(ExtensionQuery()),
                         TopLevelObject(ExtensionStoreQuery()),
                         TopLevelObject(InfoQuery()),
                         TopLevelObject(KoreaderSyncQuery()),
+                        // YN -->
                         TopLevelObject(KomgaQuery()),
+                        // YN <--
                         TopLevelObject(MangaQuery()),
                         TopLevelObject(MetaQuery()),
                         TopLevelObject(SettingsQuery()),
@@ -153,27 +163,37 @@ object GraphQLSchemaProvider {
                         TopLevelObject(UpdateQuery()),
                         TopLevelObject(UserQuery()),
                         TopLevelObject(UserSettingsQuery()),
+                        // YN -->
                         TopLevelObject(WebviewQuery()),
+                        // YN <--
                     ),
                 mutations =
                     listOf(
+                        // YN -->
                         TopLevelObject(ArchiveBootstrapMutation()),
+                        // YN <--
                         TopLevelObject(BackupMutation()),
+                        // YN -->
                         TopLevelObject(BackupRestoreMutation()),
                         TopLevelObject(CanonicalIdentityMutation()),
+                        // YN <--
                         TopLevelObject(CategoryMutation()),
                         TopLevelObject(ChapterMutation()),
+                        // YN -->
                         TopLevelObject(ChapterRevisionMutation()),
                         TopLevelObject(ChapterRevisionSweepMutation()),
                         TopLevelObject(ChapterIntegrityAuditMutation()),
                         TopLevelObject(ChapterRevisionRollbackMutation()),
+                        // YN <--
                         TopLevelObject(DownloadMutation()),
                         TopLevelObject(ExtensionMutation()),
                         TopLevelObject(ExtensionStoreMutation()),
                         TopLevelObject(ImageMutation()),
                         TopLevelObject(InfoMutation()),
                         TopLevelObject(KoreaderSyncMutation()),
+                        // YN -->
                         TopLevelObject(KomgaMutation()),
+                        // YN <--
                         TopLevelObject(MangaMutation()),
                         TopLevelObject(MetaMutation()),
                         TopLevelObject(SettingsMutation()),

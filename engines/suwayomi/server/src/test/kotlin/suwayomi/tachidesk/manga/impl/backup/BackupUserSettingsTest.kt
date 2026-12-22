@@ -160,7 +160,9 @@ class BackupUserSettingsTest : ApplicationTest() {
 
     @Test
     fun newBackupExportsDeprecatedServerSettingsAsNull() {
+        // YN -->
         val backup = assertNotNull(BackupSettingsHandler.backup(BackupFlags.DEFAULT, 1))
+        // YN <--
 
         // The per-user settings are deprecated in the global config, so new backups no longer carry them in
         // serverSettings (they are carried in userSettings instead)

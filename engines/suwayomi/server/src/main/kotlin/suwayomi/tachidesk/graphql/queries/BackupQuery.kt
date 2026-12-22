@@ -40,9 +40,11 @@ class BackupQuery {
         )
     }
 
+    // YN -->
     @RequireAuth
     fun restoreStatus(
         @GraphQLIgnore userId: Int,
         id: String,
     ): BackupRestoreStatus? = ProtoBackupImport.getRestoreState(id, userId)?.toStatus()
+    // YN <--
 }

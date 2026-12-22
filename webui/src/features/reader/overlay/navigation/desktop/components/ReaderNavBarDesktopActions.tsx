@@ -78,7 +78,9 @@ export const ReaderNavBarDesktopActions = memo(() => {
     }));
 
     const { t } = useLingui();
+    // YN -->
     const getWebViewUrl = useWebViewUrl();
+    // YN <--
     const pageLoadStates = useReaderPagesStore('pageLoadStates');
 
     const pageRetryKeyPrefix = useRef<number>(0);
@@ -119,7 +121,9 @@ export const ReaderNavBarDesktopActions = memo(() => {
             <CustomTooltip title={t`Open in WebView`} disabled={!realUrl}>
                 <IconButton
                     disabled={!realUrl}
+                    // YN -->
                     href={realUrl ? getWebViewUrl(realUrl) : ''}
+                    // YN <--
                     rel="noreferrer"
                     target="_blank"
                     color="inherit"

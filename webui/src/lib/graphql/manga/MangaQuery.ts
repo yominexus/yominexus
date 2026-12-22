@@ -21,6 +21,7 @@ import {
 import { CHAPTER_META_FIELDS } from '@/lib/graphql/chapter/ChapterFragments.ts';
 import { TRACK_RECORD_BIND_FIELDS } from '@/lib/graphql/tracker/TrackRecordFragments.ts';
 
+// YN -->
 export const GET_MANGA_ARCHIVE_SETTINGS = gql`
     ${MANGA_ARCHIVE_SETTINGS_FIELDS}
 
@@ -30,6 +31,7 @@ export const GET_MANGA_ARCHIVE_SETTINGS = gql`
         }
     }
 `;
+// YN <--
 
 export const GET_MANGA_META = gql`
     ${MANGA_META_FIELDS}

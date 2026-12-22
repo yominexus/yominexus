@@ -1019,7 +1019,9 @@ class ServerConfig(
             return@BooleanSetting null
         },
         toValidValue = { !Platform.current.os.isMacOS && it },
+        // YN -->
         description = "Enable CEF for the embedded WebView and as a fallback for extension WebViews - Not supported on MacOS",
+        // YN <--
     )
 
     @Deprecated("Now per-user")
@@ -1135,6 +1137,7 @@ class ServerConfig(
         description = "List of extension store index URLs",
     )
 
+    // YN -->
     val autoUpdateExtensions: MutableStateFlow<Boolean> by BooleanSetting(
         protoNumber = 139,
         group = SettingGroup.EXTENSION,
@@ -1606,9 +1609,12 @@ class ServerConfig(
         privacySafe = true,
         defaultValue = BackupFlags.DEFAULT.includeUserSettings,
     )
+    // YN <--
 
     val hikariMaxPoolSize: MutableStateFlow<Int> by IntSetting(
+        // YN -->
         protoNumber = 141,
+        // YN <--
         group = SettingGroup.DATABASE,
         privacySafe = true,
         defaultValue = 6,
@@ -1617,11 +1623,15 @@ class ServerConfig(
     )
 
     val databaseSchema: MutableStateFlow<String> by StringSetting(
+        // YN -->
         protoNumber = 142,
+        // YN <--
         group = SettingGroup.DATABASE,
         privacySafe = true,
         defaultValue = "suwayomi",
+        // YN -->
         minLength = 1,
+        // YN <--
     )
 
     /** ****************************************************************** **/
@@ -1662,6 +1672,7 @@ class ServerConfig(
         setMigrated = { authPassword.value = it },
     )
 
+    // YN -->
     val webViewProvider: MutableStateFlow<WebViewProvider> by EnumSetting(
         protoNumber = 135,
         group = SettingGroup.WEB_VIEW,
@@ -1698,6 +1709,7 @@ class ServerConfig(
                 "it is a different shape of work from the challenge solver's budget: a browser start, " +
                 "a navigation and a solve, which have to fit inside one call",
     )
+    // YN <--
 
     @OptIn(ExperimentalCoroutinesApi::class)
     fun <T> subscribeTo(

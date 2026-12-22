@@ -178,22 +178,30 @@ object Chapter {
                     .map { ChapterTable.toDataClass(it) }
                     .toList()
             }
+        // YN -->
         val chaptersInDbByUrl = chaptersInDb.associateBy { it.url }
         val chaptersInDbById = chaptersInDb.associateBy { it.id }
+        // YN <--
 
         // new chapters after they have been added to the database for auto downloads
         val insertedChapterIds = mutableListOf<Int>()
 
+        // YN -->
         // reconciliation writes revision candidates inside the transaction; the acquisition worker
         // may only be woken once that transaction has committed
         var createdRevisionCandidates = false
+        // YN <--
 
         val chaptersToInsert = mutableListOf<ChapterDataClass>() // do not yet have an ID from the database
         val chaptersToUpdate = mutableListOf<ChapterDataClass>()
+        // YN -->
         val metadataChangeDiscoveries = mutableListOf<ChapterRevisionDiscovery>()
+        // YN <--
 
         uniqueChapters.reversed().forEachIndexed { index, fetchedChapter ->
+            // YN -->
             val chapterEntry = chaptersInDbByUrl[fetchedChapter.url]
+            // YN <--
 
             val chapterData =
                 ChapterDataClass.fromSChapter(
@@ -225,6 +233,7 @@ object Chapter {
                         chapterData
                     }
                 chaptersToUpdate.add(newChapterData)
+                // YN -->
                 val changedFields = ChapterRevision.changedMetadataFields(chapterEntry, newChapterData)
                 if (changedFields.isNotEmpty()) {
                     metadataChangeDiscoveries +=
@@ -234,6 +243,7 @@ object Chapter {
                             changedMetadataFields = changedFields,
                         )
                 }
+                // YN <--
             }
         }
 
@@ -323,9 +333,11 @@ object Chapter {
 
                 insertedChapters.forEach { insertedChapterIds.add(it.id) }
 
+                // YN -->
                 // durable approval/backlog candidates, independent of the legacy auto-download flow
                 createdRevisionCandidates =
                     ChapterRevision.createCandidatesForNewChapters(mangaEntry, insertedChapters, now.epochSecond).isNotEmpty()
+                // YN <--
 
                 val chaptersToPreserveDownload =
                     insertedChapters.filter { chapter ->
@@ -390,7 +402,9 @@ object Chapter {
                         chaptersToUpdate.forEach {
                             addBatch(EntityID(it.id, ChapterTable))
 
+                            // YN -->
                             val currentChapter = chaptersInDbById.getValue(it.id)
+                            // YN <--
 
                             this[ChapterTable.name] = it.name
                             this[ChapterTable.date_upload] = it.uploadDate
@@ -416,6 +430,7 @@ object Chapter {
                     }.toExecutable()
                     .execute(this@suspendTransaction)
 
+                // YN -->
                 if (metadataChangeDiscoveries.isNotEmpty()) {
                     createdRevisionCandidates =
                         ChapterRevision
@@ -430,6 +445,7 @@ object Chapter {
                         it[ChapterUserTable.isDownloadRequested] = false
                     }
                 }
+                // YN <--
             }
 
             MangaTable.update({ MangaTable.id eq mangaEntry[MangaTable.id].value }) {
@@ -437,9 +453,11 @@ object Chapter {
             }
         }
 
+        // YN -->
         if (createdRevisionCandidates) {
             ChapterRevisionAcquisitionExecutor.notifyWorkAvailable()
         }
+        // YN <--
         val tombstoneKey = { chapterUrl: String ->
             chapterTombstoneKey(mangaEntry[MangaTable.sourceReference], mangaEntry[MangaTable.url], chapterUrl)
         }

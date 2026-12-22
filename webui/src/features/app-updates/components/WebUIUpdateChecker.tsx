@@ -65,14 +65,18 @@ export const WebUIUpdateChecker = () => {
         webUIUpdateData?.checkForWebUIUpdate.tag,
     );
 
+    // YN -->
     const changelogUrl = 'https://github.com/yominexus/yominexus/releases';
+    // YN <--
 
     const newVersion = aboutWebUI?.tag;
+    // YN -->
     // A stored version round-trips through JSON, so an all-numeric tag comes back as a number
     // while the server always reports it as a string. Compare stringified values, otherwise the
     // check never matches for numeric tags and the dialog below cannot be dismissed.
     const storedVersion = webUIVersion === undefined || webUIVersion === null ? undefined : String(webUIVersion);
     const isSameAsCurrent = !newVersion || !storedVersion || storedVersion === newVersion;
+    // YN <--
 
     const shouldForceRefresh = AppSession.STARTUP_TIMESTAMP < Number(aboutWebUI?.updateTimestamp);
 

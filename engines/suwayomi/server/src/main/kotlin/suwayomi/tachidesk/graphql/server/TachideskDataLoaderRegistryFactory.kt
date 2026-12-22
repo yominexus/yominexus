@@ -64,10 +64,12 @@ class TachideskDataLoaderRegistryFactory {
             KotlinDataLoaderRegistryFactory(
                 MangaDataLoader(),
                 ChapterDataLoader(),
+                // YN -->
                 ChapterRevisionDataLoader(),
                 CanonicalWorkDataLoader(),
                 CanonicalBindingsForWorkDataLoader(),
                 CanonicalBindingForMangaDataLoader(),
+                // YN <--
                 ChaptersForMangaDataLoader(),
                 ChapterCountForMangaDataLoader(),
                 ChapterFlagCountForMangaDataLoader(),

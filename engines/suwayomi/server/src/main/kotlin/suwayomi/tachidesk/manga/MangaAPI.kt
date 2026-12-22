@@ -32,6 +32,7 @@ object MangaAPI {
             head("{chapterId}/download", MangaController.downloadChapter)
         }
 
+        // YN -->
         path("archive") {
             path("revisions") {
                 // the previews of one aligned row of a revision comparison; addressed by identity only
@@ -45,6 +46,7 @@ object MangaAPI {
                 head("{revisionId}/download", ChapterRevisionController.download)
             }
         }
+        // YN <--
 
         path("track") {
             get("{trackerId}/thumbnail", TrackController.thumbnail)

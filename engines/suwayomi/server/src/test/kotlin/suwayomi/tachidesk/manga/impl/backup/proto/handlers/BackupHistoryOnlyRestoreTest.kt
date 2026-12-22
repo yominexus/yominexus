@@ -381,7 +381,9 @@ class BackupHistoryOnlyRestoreTest : ApplicationTest() {
     ) {
         val restoreId = UUID.randomUUID().toString()
         ProtoBackupImport.restoreLegacy(fixture.userId, bytes.inputStream(), restoreId, restoreFlags, syncMode)
+        // YN -->
         assertEquals(ProtoBackupImport.BackupRestoreState.Success, ProtoBackupImport.getRestoreState(restoreId, fixture.userId))
+        // YN <--
     }
 
     private fun clearHistory(fixture: Fixture) {

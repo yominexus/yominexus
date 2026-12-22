@@ -248,9 +248,11 @@ object SettingsGraphqlTypeGenerator {
         }
 
         val overridePrefix = if (isOverride) "override " else ""
+        // YN -->
         // a secret is write-only, so its generated property is nullable even where every other
         // setting is concrete: the only value the generator can put there is the absence itself
         val nullableSuffix = if (isNullable || setting.secret) "?" else ""
+        // YN <--
         val commaSuffix = if (isOverride) "," else ""
         appendLine(
             "${overridePrefix}val ${setting.name}: ${getGraphQLType(
@@ -276,6 +278,7 @@ object SettingsGraphqlTypeGenerator {
     }
 
     private fun getConfigAccess(setting: SettingsRegistry.SettingMetadata): String {
+        // YN -->
         // A secret value is never read into the settings object that GraphQL serializes, logs or
         // echoes: the object could leak it. The absence is emitted instead, and because the partial
         // update machinery skips nulls, a client that echoes a settings response back can never
@@ -283,6 +286,7 @@ object SettingsGraphqlTypeGenerator {
         if (setting.secret) {
             return "null"
         }
+        // YN <--
 
         if (setting.typeInfo.convertToGqlType != null) {
             return "SettingsRegistry.get(\"${setting.name}\")!!.typeInfo.convertToGqlType!!(" +

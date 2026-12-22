@@ -358,11 +358,13 @@ export class Mangas {
             mangaIds.length,
             () =>
                 requestManager.updateMangas(mangaIds, {
+                    // YN -->
                     updateMangas: {
                         inLibrary: false,
                         inheritAcceptedRevisionRetention: false,
                         inheritAcquisitionPolicy: false,
                     },
+                    // YN <--
                     updateMangasCategories: removeMangaFromCategories ? { clearCategories: true } : undefined,
                 }).response,
             disableConfirmation,

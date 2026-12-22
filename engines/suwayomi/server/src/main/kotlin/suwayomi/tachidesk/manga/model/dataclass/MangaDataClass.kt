@@ -15,6 +15,8 @@ import suwayomi.tachidesk.manga.impl.util.lang.trimAll
 import suwayomi.tachidesk.manga.model.table.MangaStatus
 import java.time.Instant
 
+// YN -->
+
 /**
  * Per-series archival acquisition policy.
  *
@@ -27,6 +29,7 @@ enum class MangaAcquisitionPolicy {
     MANUAL,
     PAUSED,
 }
+// YN <--
 
 data class MangaDataClass(
     val id: Int,
@@ -50,12 +53,14 @@ data class MangaDataClass(
     val lastFetchedAt: Long? = 0,
     val chaptersLastFetchedAt: Long? = 0,
     val updateStrategy: UpdateStrategy = UpdateStrategy.ALWAYS_UPDATE,
+    // YN -->
     /** the policy actually applied: the per-series override when set, the global default otherwise */
     val acquisitionPolicy: MangaAcquisitionPolicy = MangaAcquisitionPolicy.MANUAL,
     /** the per-series override; null inherits the configurable global default */
     val acquisitionPolicyOverride: MangaAcquisitionPolicy? = null,
     /** null inherits the global default, -1 is unlimited and >= 0 is an explicit count */
     val acceptedRevisionRetention: Int? = null,
+    // YN <--
     val freshData: Boolean = false,
     val unreadCount: Long? = null,
     val downloadCount: Long? = null,

@@ -39,8 +39,10 @@ open class SettingDelegate<T : Any>(
     protected val description: String? = null,
     protected val excludeFromBackup: Boolean? = null,
     val privacySafe: Boolean,
+    // YN -->
     /** true when the value must never be read back into a GraphQL-serializable settings object */
     val secret: Boolean = false,
+    // YN <--
 ) {
     var flow: MutableStateFlow<T>? = null
     lateinit var propertyName: String
@@ -97,7 +99,9 @@ open class SettingDelegate<T : Any>(
                     },
                 excludeFromBackup = excludeFromBackup,
                 privacySafe = privacySafe,
+                // YN -->
                 secret = secret,
+                // YN <--
             ),
         )
 
@@ -237,7 +241,9 @@ class StringSetting(
     description: String? = null,
     excludeFromBackup: Boolean? = null,
     privacySafe: Boolean,
+    // YN -->
     secret: Boolean = false,
+    // YN <--
 ) : SettingDelegate<String>(
         protoNumber = protoNumber,
         defaultValue = defaultValue,
@@ -265,7 +271,9 @@ class StringSetting(
         description = description,
         excludeFromBackup = excludeFromBackup,
         privacySafe = privacySafe,
+        // YN -->
         secret = secret,
+        // YN <--
     )
 
 abstract class RangeSetting<T : Comparable<T>>(

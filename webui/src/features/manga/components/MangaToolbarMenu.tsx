@@ -52,7 +52,9 @@ export const MangaToolbarMenu = ({ manga, onRefresh, refreshing }: IProps) => {
     const theme = useTheme();
     const isLargeScreen = useMediaQuery(theme.breakpoints.up('sm'));
     const { settings } = useMetadataServerSettings();
+    // YN -->
     const isArchiveOwner = useIsArchiveOwner();
+    // YN <--
 
     const [anchorEl, setAnchorEl] = React.useState<null | HTMLElement>(null);
     const open = Boolean(anchorEl);
@@ -64,10 +66,12 @@ export const MangaToolbarMenu = ({ manga, onRefresh, refreshing }: IProps) => {
         AwaitableComponent.show(CategorySelect, { mangaId: manga.id });
     };
 
+    // YN -->
     // the policy only applies to library series, which are the only ones that get revision candidates
     const openArchiveSettings = () => {
         AwaitableComponent.show(MangaArchiveSettingsDialog, { mangaId: manga.id });
     };
+    // YN <--
 
     // oxlint-disable-next-line unicorn/consistent-function-scoping
     const saveDynamicColorTheme = () => {
@@ -140,6 +144,7 @@ export const MangaToolbarMenu = ({ manga, onRefresh, refreshing }: IProps) => {
                                     <Label />
                                 </IconButton>
                             </CustomTooltip>
+                            {/* YN --> */}
                             {isArchiveOwner && (
                                 <CustomTooltip title={t`Archival settings`}>
                                     <IconButton
@@ -152,6 +157,7 @@ export const MangaToolbarMenu = ({ manga, onRefresh, refreshing }: IProps) => {
                                     </IconButton>
                                 </CustomTooltip>
                             )}
+                            {/* YN <-- */}
                         </>
                     )}
                 </>
@@ -225,6 +231,7 @@ export const MangaToolbarMenu = ({ manga, onRefresh, refreshing }: IProps) => {
                                 </ListItemIcon>
                                 <ListItemText>{t`Edit manga categories`}</ListItemText>
                             </MenuItem>,
+                            // YN -->
                             isArchiveOwner && (
                                 <MenuItem
                                     key="archive-settings"
@@ -239,6 +246,7 @@ export const MangaToolbarMenu = ({ manga, onRefresh, refreshing }: IProps) => {
                                     <ListItemText>{t`Archival settings`}</ListItemText>
                                 </MenuItem>
                             ),
+                            // YN <--
                         ]}
                         <ShareGuard>
                             <MenuItem

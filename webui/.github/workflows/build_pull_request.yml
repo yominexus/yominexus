@@ -1,10 +1,12 @@
 name: CI Pull Request
 on:
   pull_request:
+  # YN -->
     branches:
       - main
       - dev
   workflow_dispatch:
+  # YN <--
 jobs:
   build:
     name: ci-pull-request
@@ -12,17 +14,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # YN -->
       - name: Install pnpm
         uses: pnpm/action-setup@v4
+      # YN <--
 
       - name: Set up NodeJs
         uses: actions/setup-node@v4
         with:
+          # YN -->
           node-version-file: '.nvmrc'
           cache: 'pnpm'
+          # YN <--
 
       - name: Install modules
+        # YN -->
         run: pnpm install --frozen-lockfile
+        # YN <--
 
       - name: Run linter
         run: pnpm lint

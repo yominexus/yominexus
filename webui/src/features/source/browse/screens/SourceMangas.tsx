@@ -217,7 +217,9 @@ const useSourceManga = (
 
 export function SourceMangas() {
     const { t } = useLingui();
+    // YN -->
     const getWebViewUrl = useWebViewUrl();
+    // YN <--
 
     const { sourceId } = useParams<{ sourceId: string }>();
 
@@ -433,7 +435,9 @@ export function SourceMangas() {
             <CustomTooltip title={t`Open in WebView`} disabled={!source?.homeUrl}>
                 <IconButton
                     disabled={!source?.homeUrl}
+                    // YN -->
                     href={source?.homeUrl ? getWebViewUrl(source?.homeUrl) : ''}
+                    // YN <--
                     rel="noreferrer"
                     target="_blank"
                     color="inherit"

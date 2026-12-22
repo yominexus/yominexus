@@ -23,6 +23,7 @@ object GlobalAPI {
             get("", WebViewController.webview)
             ws("", WebViewController::webviewWS)
 
+            // YN -->
             // The external browser's web VNC endpoint, served on this origin so that nothing has
             // to be published and the server's own authentication is what guards it.
             path("vnc") {
@@ -30,6 +31,7 @@ object GlobalAPI {
                 get("<path>", WebViewVncController::vncAsset)
                 ws("socket", WebViewVncController::vncSocket)
             }
+            // YN <--
         }
     }
 }

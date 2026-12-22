@@ -40,11 +40,13 @@ export const useManageMangaLibraryState = (
         (addToCategories: number[] = [], removeFromCategories: number[] = []) => {
             requestManager
                 .updateManga(manga.id, {
+                    // YN -->
                     updateManga: {
                         inLibrary: true,
                         inheritAcceptedRevisionRetention: false,
                         inheritAcquisitionPolicy: false,
                     },
+                    // YN <--
                     updateMangaCategories: { addToCategories, removeFromCategories },
                 })
                 .response.then(() => Notifications.success(t`Added manga to library!`))

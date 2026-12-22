@@ -99,9 +99,11 @@ class CategoryMangaTest : ApplicationTest() {
 
         // Default-category branch: manga with a MangaUserTable row must be listed without error.
         val defaultCategoryId = Category.getDefaultCategoryId(1)!!
+        // YN -->
         val defaultManga = CategoryManga.getCategoryMangaList(1, defaultCategoryId).single { it.id == mangaId }
         assertEquals(3, defaultManga.unreadCount, "Unread count should reflect the unread chapters")
         assertEquals(8, defaultManga.chapterCount, "Chapter count should reflect all chapters")
+        // YN <--
 
         // Named-category branch: same query shape, different join order, must also stay valid.
         val categoryId = Category.createCategory(1, "Seinen")

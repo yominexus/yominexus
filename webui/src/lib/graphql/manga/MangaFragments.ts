@@ -204,6 +204,7 @@ export const MANGA_SCREEN_FIELDS = gql`
     }
 `;
 
+// YN -->
 /** The per-series archival intent and the effective retention it resolves to. */
 export const MANGA_ARCHIVE_SETTINGS_FIELDS = gql`
     fragment MANGA_ARCHIVE_SETTINGS_FIELDS on MangaType {
@@ -215,6 +216,7 @@ export const MANGA_ARCHIVE_SETTINGS_FIELDS = gql`
         effectiveAcceptedRevisionRetention
     }
 `;
+// YN <--
 
 export const MANGA_LIBRARY_DUPLICATE_SCREEN_FIELDS = gql`
     ${MANGA_BASE_FIELDS}

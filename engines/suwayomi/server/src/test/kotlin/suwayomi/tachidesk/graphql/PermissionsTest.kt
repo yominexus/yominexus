@@ -177,11 +177,14 @@ class PermissionsTest : GraphQLTest() {
     }
 
     /** Wait for the async restore to reach a terminal state (Success or Failure). */
+    // YN -->
     private fun waitForRestore(
         restoreId: String,
         userId: Int,
     ) {
+        // YN <--
         val deadline = System.currentTimeMillis() + 30_000
+        // YN -->
         val durableLoop =
             if (userId == 1) {
                 BackupRestoreLoop(
@@ -190,7 +193,9 @@ class PermissionsTest : GraphQLTest() {
             } else {
                 null
             }
+        // YN <--
         while (System.currentTimeMillis() < deadline) {
+            // YN -->
             durableLoop?.let { runBlocking { it.drainOnce() } }
             when (ProtoBackupImport.getRestoreState(restoreId, userId)) {
                 is ProtoBackupImport.BackupRestoreState.Success,
@@ -199,6 +204,7 @@ class PermissionsTest : GraphQLTest() {
 
                 else -> Thread.sleep(50)
             }
+            // YN <--
         }
         throw AssertionError("Restore $restoreId did not complete in time")
     }
@@ -1173,6 +1179,7 @@ class PermissionsTest : GraphQLTest() {
     //     assertEquals(SAFE_EXT_NAME, response.dataPath("extension", "pkgName"))
     // }
 
+    // YN -->
     @Test
     fun nonAdminCannotChangeSharedArchivePolicy() {
         val userId = createTestUser("archive-policy-reader")
@@ -1201,6 +1208,7 @@ class PermissionsTest : GraphQLTest() {
 
         graphql(query, user = admin).assertNoErrors()
     }
+    // YN <--
 
     @Test
     fun restoreBackupDoesNotChangeServerSettingsForNonAdmin() {
@@ -1210,7 +1218,9 @@ class PermissionsTest : GraphQLTest() {
         val backup = createBackupFile(BackupServerSettings(downloadAsCbz = !originalDownloadAsCbz))
 
         val restoreId = restoreBackup(user, backup)
+        // YN -->
         waitForRestore(restoreId, userId)
+        // YN <--
 
         assertEquals(
             originalDownloadAsCbz,
@@ -1224,7 +1234,9 @@ class PermissionsTest : GraphQLTest() {
         val backup = createBackupFile(BackupServerSettings(downloadAsCbz = !originalDownloadAsCbz))
 
         val restoreId = restoreBackup(admin, backup)
+        // YN -->
         waitForRestore(restoreId, 1)
+        // YN <--
 
         assertEquals(
             !originalDownloadAsCbz,

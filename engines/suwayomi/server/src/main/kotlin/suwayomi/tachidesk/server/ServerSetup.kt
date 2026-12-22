@@ -114,6 +114,8 @@ class ApplicationDirs(
     val automatedBackupRoot
         get() = serverConfig.backupPath.value.ifBlank { "$dataRoot/backups" }
 
+    // YN -->
+
     /** Local staging root for chapter revision candidate downloads; never part of the archive. */
     val archiveStagingRoot
         get() = serverConfig.archiveStagingPath.value.ifBlank { "$dataRoot/staging" }
@@ -121,6 +123,7 @@ class ApplicationDirs(
     /** Root of the immutable archived chapter revision artifacts; may be an object-storage mount. */
     val archiveRoot
         get() = serverConfig.archivePath.value.ifBlank { "$dataRoot/archive" }
+    // YN <--
 
     val tempThumbnailCacheRoot = "$tempRoot/thumbnails"
     val tempMangaCacheRoot = "$tempRoot/manga-cache"
@@ -283,8 +286,10 @@ fun applicationSetup() {
         applicationDirs.tempThumbnailCacheRoot,
         applicationDirs.downloadsRoot,
         applicationDirs.localMangaRoot,
+        // YN -->
         applicationDirs.archiveStagingRoot,
         applicationDirs.archiveRoot,
+        // YN <--
     ).forEach { File(it).mkdirs() }
 
     // initialize Koin modules
@@ -330,9 +335,11 @@ fun applicationSetup() {
 
     // Load Android compatibility dependencies
     AndroidCompatInitializer().init()
+    // YN -->
     if (serverConfig.webViewProvider.value == WebViewProvider.PROWL_VNC && System.getenv("WEB_VIEW_CDP_TOKEN_FILE") != null) {
         WebView.setProviderFactory({ view -> CdpWebViewProvider.create(view) }, true)
     }
+    // YN <--
     // start app
     androidCompat.startApp(app)
 
@@ -514,6 +521,7 @@ fun applicationSetup() {
     // start DownloadManager and restore + resume downloads
     DownloadManager.restoreAndResumeDownloads()
 
+    // YN -->
     // start the chapter revision acquisition executor; it recovers interrupted revisions itself
     ChapterRevisionAcquisitionExecutor.start()
 
@@ -553,6 +561,7 @@ fun applicationSetup() {
     // start the archive integrity audit worker; it is inert until an rclone remote is configured, and
     // it never claims anything while none is: without a remote no revision can be checked at all
     ChapterRevisionIntegrityAuditExecutor.start()
+    // YN <--
 
     SyncManager.scheduleSyncTask()
 
@@ -569,6 +578,7 @@ fun applicationSetup() {
         ignoreInitialValue = false,
     )
 
+    // YN -->
     ExtensionAutoUpdater.start()
 
     serverConfig.subscribeTo(
@@ -628,6 +638,7 @@ fun applicationSetup() {
             KomgaRescanExecutor.configurationChanged()
         },
     )
+    // YN <--
 
     serverConfig.subscribeTo(
         combine<Any, AuthSettings>(

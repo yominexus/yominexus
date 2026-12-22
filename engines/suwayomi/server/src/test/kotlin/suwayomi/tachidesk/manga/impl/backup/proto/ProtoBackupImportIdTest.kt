@@ -21,9 +21,11 @@ class ProtoBackupImportIdTest : ApplicationTest() {
         )
 
     private fun isFinished(id: String) =
+        // YN -->
         ProtoBackupImport.getRestoreState(id, 1).let {
             it == ProtoBackupImport.BackupRestoreState.Success || it == ProtoBackupImport.BackupRestoreState.Failure
         }
+    // YN <--
 
     @Test
     fun `restores queued back to back get different ids`() {

@@ -123,11 +123,13 @@ object BackupMangaHandler {
                         version = mangaRow[MangaUserTable.version],
                         initialized = mangaRow[MangaTable.initialized],
                         memo = Json.encodeToString(mangaRow[MangaTable.memo]).encodeToByteArray(),
+                        // YN -->
                         acquisitionPolicy = if (userId == ARCHIVE_OWNER_ID) mangaRow[MangaTable.acquisitionPolicy] else null,
                         acquisitionPolicyPresent = userId == ARCHIVE_OWNER_ID,
                         acceptedRevisionRetention =
                             if (userId == ARCHIVE_OWNER_ID) mangaRow[MangaTable.acceptedRevisionRetention] else null,
                         acceptedRevisionRetentionPresent = userId == ARCHIVE_OWNER_ID,
+                        // YN <--
                     )
 
                 val mangaId = mangaRow[MangaTable.id].value
@@ -226,6 +228,8 @@ object BackupMangaHandler {
             }
         }
 
+    // YN -->
+
     /**
      * Applies one series and reports failures as an in-memory message list.
      *
@@ -233,6 +237,7 @@ object BackupMangaHandler {
      * while the restore runs. The message names the series, the source and the raw exception, so a
      * durable caller must never use this overload - see [restore] below.
      */
+    // YN <--
     fun restore(
         userId: Int,
         backupManga: BackupManga,
@@ -256,6 +261,8 @@ object BackupMangaHandler {
             errors.add(Date() to "${backupManga.title} [$sourceName]: ${e.message}")
         }
     }
+
+    // YN -->
 
     /**
      * Applies one series and reports only whether it was applied.
@@ -290,6 +297,7 @@ object BackupMangaHandler {
             false
         }
     }
+    // YN <--
 
     private fun restoreMangaData(
         userId: Int,
@@ -319,6 +327,7 @@ object BackupMangaHandler {
             dbManga == null ||
                 (!keepLocalManga && manga.thumbnailUrl != null && manga.thumbnailUrl != dbManga[MangaTable.thumbnail_url])
 
+        // YN -->
         // The acquisition policy is only authoritative with its presence marker: without it the value
         // is a legacy field, not an explicit choice, so an absent or unknown value must keep the stored
         // override. With the marker, null clears the override back to inheritance and a non-null value
@@ -338,6 +347,7 @@ object BackupMangaHandler {
         val applyAcceptedRevisionRetention =
             userId == ARCHIVE_OWNER_ID && manga.acceptedRevisionRetentionPresent && validAcceptedRevisionRetention
         val restoredAcceptedRevisionRetention = manga.acceptedRevisionRetention
+        // YN <--
 
         val mangaId =
             transaction {
@@ -363,6 +373,7 @@ object BackupMangaHandler {
                                 it[initialized] = manga.isInitialized(syncMode)
 
                                 it[memo] = Json.decodeFromString<JsonObject>(manga.memo.decodeToString())
+                                // YN -->
                                 // a new series has no stored override, so an explicit or legacy known
                                 // policy is preserved and an absent one leaves the series inheriting
                                 if (userId == ARCHIVE_OWNER_ID && restoredAcquisitionPolicy != null) {
@@ -371,6 +382,7 @@ object BackupMangaHandler {
                                 if (applyAcceptedRevisionRetention) {
                                     it[acceptedRevisionRetention] = restoredAcceptedRevisionRetention
                                 }
+                                // YN <--
                             }.value
                     } else if (keepLocalManga) {
                         dbManga[MangaTable.id].value
@@ -393,6 +405,7 @@ object BackupMangaHandler {
                             it[initialized] = manga.isInitialized(syncMode, dbManga[initialized])
 
                             it[memo] = Json.decodeFromString<JsonObject>(manga.memo.decodeToString())
+                            // YN -->
                             // only a backup that marks the field authoritative may change the stored
                             // override; a legacy backup with a stale non-null value must leave it alone
                             if (applyAcquisitionPolicy) {
@@ -402,6 +415,7 @@ object BackupMangaHandler {
                             if (applyAcceptedRevisionRetention) {
                                 it[acceptedRevisionRetention] = restoredAcceptedRevisionRetention
                             }
+                            // YN <--
                         }
 
                         dbMangaId
@@ -745,6 +759,8 @@ object BackupMangaHandler {
 
     private fun TrackRecordDataClass.forComparison() = this.copy(id = 0, mangaId = 0)
 
+    // YN -->
+
     /**
      * Older Mihon/Yokai backups do not carry the acquisition policy, and a backup produced by a
      * newer/unknown client may carry a value this server does not know. Both cases are treated the
@@ -752,4 +768,5 @@ object BackupMangaHandler {
      */
     private fun parseAcquisitionPolicy(raw: String?): MangaAcquisitionPolicy? =
         raw?.let { value -> MangaAcquisitionPolicy.entries.firstOrNull { it.name == value } }
+    // YN <--
 }

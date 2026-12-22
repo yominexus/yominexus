@@ -52,6 +52,7 @@ data class BackupManga(
     @ProtoNumber(112) var memo: ByteArray = JsonObjectEmptyBytes,
     // suwayomi
     @ProtoNumber(9000) var meta: Map<String, String> = emptyMap(),
+    // YN -->
     // suwayomi: per-series acquisition policy; null when the backup predates the field
     @ProtoNumber(9001) var acquisitionPolicy: String? = null,
     // suwayomi: per-series accepted-revision retention override; null when the backup predates the field
@@ -60,4 +61,5 @@ data class BackupManga(
     @ProtoNumber(9003) var acceptedRevisionRetentionPresent: Boolean = false,
     // suwayomi: presence marker for 9001, so an explicit inherit/null is distinguishable from an old backup
     @ProtoNumber(9004) var acquisitionPolicyPresent: Boolean = false,
+    // YN <--
 )

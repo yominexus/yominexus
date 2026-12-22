@@ -89,8 +89,10 @@ open class ApplicationTest {
                 Path(applicationDirs.tempThumbnailCacheRoot),
                 Path(applicationDirs.downloadsRoot),
                 Path(applicationDirs.localMangaRoot),
+                // YN -->
                 Path(applicationDirs.archiveStagingRoot),
                 Path(applicationDirs.archiveRoot),
+                // YN <--
             ).forEach {
                 it.createDirectories()
             }

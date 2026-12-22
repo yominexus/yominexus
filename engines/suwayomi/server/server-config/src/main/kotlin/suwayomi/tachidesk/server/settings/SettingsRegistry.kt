@@ -86,6 +86,7 @@ object SettingsRegistry {
         val requiresRestart: Boolean,
         val description: String? = null,
         val excludeFromBackup: Boolean? = null,
+        // YN -->
         val privacySafe: Boolean,
         /**
          * A secret is a write-only setting: it may be set through an authenticated mutation, but its
@@ -93,6 +94,7 @@ object SettingsRegistry {
          * so no existing setting changes behavior silently.
          */
         val secret: Boolean = false,
+        // YN <--
     )
 
     private val settings = mutableMapOf<String, SettingMetadata>()

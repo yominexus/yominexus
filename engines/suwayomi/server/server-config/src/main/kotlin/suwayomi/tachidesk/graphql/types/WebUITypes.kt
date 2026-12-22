@@ -27,10 +27,12 @@ enum class WebUIFlavor(
 ) {
     WEBUI(
         "WebUI",
+        // YN -->
         // only shipped with the server, never downloaded
         "https://github.com/yominexus/yominexus",
         "",
         "",
+        // YN <--
         "Suwayomi-WebUI",
     ),
 

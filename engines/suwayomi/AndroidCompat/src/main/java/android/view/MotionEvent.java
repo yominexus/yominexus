@@ -1,3 +1,4 @@
+// YN: rewritten, does not follow the upstream file
 package android.view;
 
 import android.os.Parcel;

@@ -58,7 +58,9 @@ import java.util.concurrent.ConcurrentHashMap
 object ProtoBackupImport : ProtoBackupBase() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    // YN -->
     private val applicationDirs: ApplicationDirs by injectLazy()
+    // YN <--
 
     private val logger = KotlinLogging.logger {}
 
@@ -99,9 +101,14 @@ object ProtoBackupImport : ProtoBackupBase() {
     }
 
     private val backupRestoreIdToState = ConcurrentHashMap<String, BackupRestoreState>()
+
+    // YN -->
     private val restoreOwner = ConcurrentHashMap<String, Int>()
+    // YN <--
 
     val notifyFlow = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = DROP_OLDEST)
+
+    // YN -->
 
     /**
      * The restore status a client polls.
@@ -128,6 +135,7 @@ object ProtoBackupImport : ProtoBackupBase() {
             notifyFlow.emit(Unit)
         }
     }
+    // YN <--
 
     private fun updateRestoreState(
         id: String,
@@ -147,14 +155,18 @@ object ProtoBackupImport : ProtoBackupBase() {
         timer.schedule(
             object : TimerTask() {
                 override fun run() {
+                    // YN: upstream code removed
                     backupRestoreIdToState.remove(id)
+                    // YN -->
                     restoreOwner.remove(id)
+                    // YN <--
                 }
             },
             delay,
         )
     }
 
+    // YN -->
     fun restore(
         userId: Int,
         sourceStream: InputStream,
@@ -174,6 +186,7 @@ object ProtoBackupImport : ProtoBackupBase() {
         val uploaded = if (syncMode == SyncRestoreMode.NONE) decode(sourceStream, syncMode) else null
         return queueRestore(userId, flags, syncMode) { uploaded ?: decode(sourceStream, syncMode) }
     }
+    // YN <--
 
     fun restore(
         userId: Int,
@@ -191,13 +204,17 @@ object ProtoBackupImport : ProtoBackupBase() {
     ): String {
         val restoreId = UUID.randomUUID().toString()
         logger.info { "restore($restoreId): queued" }
+        // YN -->
         restoreOwner[restoreId] = userId
+        // YN <--
         updateRestoreState(restoreId, BackupRestoreState.Idle)
         GlobalScope.launch {
             runRestore(userId, restoreId, flags, syncMode, load)
         }
         return restoreId
     }
+
+    // YN -->
 
     /** Stages the uploaded payload and hands the restore to the durable worker. */
     private fun restoreDurably(
@@ -224,6 +241,7 @@ object ProtoBackupImport : ProtoBackupBase() {
         restoreOwner[restoreId] = userId
         return runRestore(userId, restoreId, flags, syncMode) { decode(sourceStream, syncMode) }
     }
+    // YN <--
 
     private suspend fun runRestore(
         userId: Int,
@@ -260,7 +278,9 @@ object ProtoBackupImport : ProtoBackupBase() {
                 if (syncMode.isSync) {
                     clearSyncingFlags(userId)
                 }
+                // YN -->
                 logger.info { "restore($restoreId): finished with state ${getRestoreState(restoreId, userId)?.toStatus()?.state}" }
+                // YN <--
                 cleanupRestoreState(restoreId)
             }
         }
@@ -330,7 +350,9 @@ object ProtoBackupImport : ProtoBackupBase() {
                 BackupRestoreState.RestoringSettings(restoreSettings, restoreAmount),
             )
 
+            // YN -->
             BackupSettingsHandler.restore(backup.serverSettings, userId)
+            // YN <--
         }
 
         if (flags.includeUserSettings) {
@@ -411,6 +433,8 @@ object ProtoBackupImport : ProtoBackupBase() {
     }
 }
 
+// YN -->
+
 /**
  * Projects a durable job onto the restore status the existing clients already speak.
  *
@@ -473,3 +497,4 @@ private fun BackupRestoreJobDataClass.toLegacyRestoreState(): ProtoBackupImport.
         }
     }
 }
+// YN <--

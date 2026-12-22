@@ -64,6 +64,7 @@ public class SupportLibWebViewChromiumFactory implements WebViewProviderFactoryB
 
     @Override
     public /* WebViewProvider */ InvocationHandler createWebView(WebView webView) {
+        // YN -->
         InvocationHandler chromiumHandler = BoundaryInterfaceReflectionUtil.createInvocationHandlerFor(
                 new SupportLibWebViewChromium(webView));
         return (proxy, method, args) -> {
@@ -74,6 +75,7 @@ public class SupportLibWebViewChromiumFactory implements WebViewProviderFactoryB
             }
             return chromiumHandler.invoke(proxy, method, args);
         };
+        // YN <--
     }
 
     @Override
@@ -93,9 +95,11 @@ public class SupportLibWebViewChromiumFactory implements WebViewProviderFactoryB
 
     @Override
     public String[] getSupportedFeatures() {
+        // YN -->
         return WebView.isDocumentStartScriptSupported()
                 ? new String[] {"USER_AGENT_METADATA", "DOCUMENT_START_SCRIPT:1"}
                 : sWebViewSupportedFeatures;
+        // YN <--
     }
 
     @Override

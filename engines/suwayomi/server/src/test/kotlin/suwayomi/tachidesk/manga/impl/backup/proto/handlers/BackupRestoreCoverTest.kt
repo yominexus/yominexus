@@ -198,6 +198,8 @@ class BackupRestoreCoverTest : ApplicationTest() {
                 }.toByteArray()
         val restoreId = UUID.randomUUID().toString()
         ProtoBackupImport.restoreLegacy(fixture.userId, bytes.inputStream(), restoreId, flags)
+        // YN -->
         assertEquals(ProtoBackupImport.BackupRestoreState.Success, ProtoBackupImport.getRestoreState(restoreId, fixture.userId))
+        // YN <--
     }
 }

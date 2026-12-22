@@ -51,6 +51,7 @@ object SettingsUpdater {
         }
     }
 
+    // YN -->
     fun requireArchiveOwner(
         userId: Int,
         settings: Settings,
@@ -75,4 +76,5 @@ object SettingsUpdater {
             }
         }
     }
+    // YN <--
 }

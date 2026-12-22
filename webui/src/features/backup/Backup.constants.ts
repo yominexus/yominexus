@@ -18,8 +18,11 @@ export const BACKUP_FLAGS_TO_TRANSLATION: Record<BackupFlag, MessageDescriptor> 
     includeClientData: msg`Client data`,
     includeHistory: msg`History`,
     includeServerSettings: msg`Server settings`,
+    // YN: upstream code removed
     includeUserSettings: msg`User settings`,
+    // YN -->
     includeTracking: msg`Tracking`,
+    // YN <--
 };
 
 export const BACKUP_FLAG_GROUP_TO_TRANSLATION: Record<BackupFlagGroup, MessageDescriptor> = {

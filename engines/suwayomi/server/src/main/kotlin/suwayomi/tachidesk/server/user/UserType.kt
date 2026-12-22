@@ -9,6 +9,8 @@ import suwayomi.tachidesk.server.JavalinSetup.Attribute
 import suwayomi.tachidesk.server.JavalinSetup.getAttribute
 import suwayomi.tachidesk.server.serverConfig
 
+// YN -->
+
 /**
  * Name of the cookie a web client sets so that its own sub-resource requests carry its token.
  *
@@ -16,6 +18,7 @@ import suwayomi.tachidesk.server.serverConfig
  * the files it then loads, and a browser cannot put an authorization header on those requests.
  */
 const val SERVER_TOKEN_COOKIE: String = "suwayomi-server-token"
+// YN <--
 
 sealed class UserType {
     class Admin(
@@ -71,6 +74,8 @@ suspend fun getUserFromToken(token: String?): UserType {
     return Jwt.verifyJwt(token)
 }
 
+// YN -->
+
 /**
  * The token a request presents, in the order the login modes look for it.
  */
@@ -78,6 +83,7 @@ fun getTokenFromContext(ctx: Context): String? {
     val authentication = ctx.header(Header.AUTHORIZATION) ?: ctx.cookie(SERVER_TOKEN_COOKIE)
     return authentication?.substringAfter("Bearer ") ?: ctx.queryParam("token")
 }
+// YN <--
 
 fun UserType.requirePermissions(vararg permissions: UserPermission) {
     when (this) {
@@ -113,6 +119,7 @@ suspend fun getUserFromContext(ctx: Context): UserType {
         }
 
         AuthMode.UI_LOGIN -> {
+// YN -->
             getUserFromToken(getTokenFromContext(ctx))
         }
     }
@@ -128,6 +135,7 @@ suspend fun getUserFromWsContext(
     ctx: WsConnectContext,
     acceptCookie: Boolean = true,
 ): UserType {
+// YN <--
     fun cookieValid(): Boolean {
         val username = ctx.sessionAttribute<String>("logged-in") ?: return false
         return username == serverConfig.authUsername.value
@@ -145,9 +153,11 @@ suspend fun getUserFromWsContext(
 
         AuthMode.UI_LOGIN -> {
             val authentication =
+                // YN -->
                 ctx.header(Header.AUTHORIZATION)
                     ?: ctx.header("Sec-WebSocket-Protocol")
                     ?: if (acceptCookie) ctx.cookie(SERVER_TOKEN_COOKIE) else null
+            // YN <--
             val token = authentication?.substringAfter("Bearer ") ?: ctx.queryParam("token")
 
             getUserFromToken(token)

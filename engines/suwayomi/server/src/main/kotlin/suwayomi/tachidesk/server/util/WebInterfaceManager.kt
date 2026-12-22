@@ -356,9 +356,11 @@ object WebInterfaceManager {
                 checkForUpdate(flavor)
             }
 
+            // YN -->
             // the default webUI always has to match the version bundled with the server
             val shouldUpdateToBundledVersion =
                 flavor.isDefault() && getLocalVersion() != BuildConfig.WEBUI_TAG
+            // YN <--
             if (shouldUpdateToBundledVersion) {
                 log.debug { "update to bundled version \"${BuildConfig.WEBUI_TAG}\"" }
 
@@ -439,10 +441,12 @@ object WebInterfaceManager {
         }
     }
 
+    // YN -->
     private fun setupBundledWebUI() {
         extractBundledWebUI()
         updateServedWebUIInfo(WebUIFlavor.default)
     }
+    // YN <--
 
     private fun extractBundledWebUI() {
         val resourceWebUI: InputStream =
@@ -515,10 +519,12 @@ object WebInterfaceManager {
             return false
         }
 
+        // YN -->
         // the default webUI is only shipped with the server, there is no release to verify it against
         if (flavor.isDefault()) {
             return File("$path/index.html").exists()
         }
+        // YN <--
 
         val log =
             KotlinLogging.logger("${logger.name} isLocalWebUIValid(flavor= ${flavor.uiName}, path= $path)")
@@ -610,6 +616,7 @@ object WebInterfaceManager {
                             .body
                             .string()
 
+                    // YN -->
                     // The release info URL may point at a single release or at a release list
                     // (this fork reads the list so prereleases count), so accept both shapes.
                     val payload = json.parseToJsonElement(releaseInfoJson)
@@ -617,6 +624,7 @@ object WebInterfaceManager {
 
                     release?.get("tag_name")?.jsonPrimitive?.content
                         ?: throw Exception("Failed to get the preview version tag")
+                    // YN <--
                 },
             )
         }
@@ -639,10 +647,12 @@ object WebInterfaceManager {
         }
 
     private suspend fun getLatestCompatibleVersion(flavor: WebUIFlavor): String {
+        // YN -->
         if (flavor.isDefault() || serverConfig.webUIChannel.value == WebUIChannel.BUNDLED) {
             logger.debug { "getLatestCompatibleVersion: Using the bundled version, do not check for update" }
             return BuildConfig.WEBUI_TAG
         }
+        // YN <--
 
         val currentServerVersionNumber =
             BuildConfig.VERSION
@@ -687,7 +697,9 @@ object WebInterfaceManager {
                 webUIVersion = fetchPreviewVersion(flavor)
             }
 
+            // YN -->
             val isCompatibleVersion = minServerVersionNumber <= currentServerVersionNumber
+            // YN <--
             if (isCompatibleVersion) {
                 return webUIVersion
             }
@@ -733,11 +745,13 @@ object WebInterfaceManager {
         emitStatus(version, DOWNLOADING, 0, immediate = true)
 
         try {
+            // YN -->
             if (flavor.isDefault()) {
                 setupBundledWebUI()
                 emitStatus(version, FINISHED, 100, immediate = true)
                 return
             }
+            // YN <--
 
             val webUIZip = "${flavor.baseFileName}-$version.zip"
             val webUIZipPath = "$tmpDir/$webUIZip"
@@ -846,6 +860,7 @@ object WebInterfaceManager {
         flavor: WebUIFlavor,
         currentVersion: String = getLocalVersion(),
         raiseError: Boolean = false,
+        // YN -->
     ): Pair<String, Boolean> {
         // a custom webUI is managed by the user and has no release to check
         if (flavor == WebUIFlavor.CUSTOM) {
@@ -853,6 +868,7 @@ object WebInterfaceManager {
         }
 
         return try {
+            // YN <--
             val isServedWebUIForCurrentFlavor = flavor.uiName == getServedWebUIFlavor().uiName
             val latestCompatibleVersion = getLatestCompatibleVersion(flavor)
             val isVersionUpdateAvailable = latestCompatibleVersion != currentVersion

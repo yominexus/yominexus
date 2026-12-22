@@ -27,6 +27,7 @@ import java.util.concurrent.CompletableFuture
 import kotlin.time.Duration.Companion.seconds
 
 class BackupMutation {
+    // YN -->
     data class RestoreBackupInput(
         val clientMutationId: String? = null,
         val backup: UploadedFile,
@@ -46,6 +47,7 @@ class BackupMutation {
             val policy: MangaAcquisitionPolicy,
         )
     }
+    // YN <--
 
     data class RestoreBackupPayload(
         val clientMutationId: String?,
@@ -60,17 +62,22 @@ class BackupMutation {
         input: RestoreBackupInput,
     ): CompletableFuture<RestoreBackupPayload> {
         val (clientMutationId, backup, flags) = input
+        // YN -->
         require(userId == 1 || (input.bootstrapDefaultPolicy == null && input.bootstrapCategoryOverrides.isNullOrEmpty())) {
             "Only the built-in admin can start an archive bootstrap"
         }
+        // YN <--
 
         return future {
+            // YN -->
             val effectiveFlags = BackupFlags.fromPartial(flags)
+            // YN <--
 
             val restoreId =
                 ProtoBackupImport.restore(
                     userId,
                     backup.content(),
+                    // YN -->
                     effectiveFlags,
                     options =
                         input.bootstrapDefaultPolicy?.let { policy ->
@@ -98,6 +105,7 @@ class BackupMutation {
             }
 
             RestoreBackupPayload(clientMutationId, restoreId, ProtoBackupImport.getRestoreState(restoreId, userId)?.toStatus())
+            // YN <--
         }
     }
 

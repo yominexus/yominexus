@@ -181,6 +181,7 @@ export function Backup() {
         return false;
     };
 
+    // YN -->
     /**
      * Resolves the two restore dialogs.
      *
@@ -203,8 +204,10 @@ export function Backup() {
             return null;
         }
     };
+    // YN <--
 
     const restoreBackup = async (backup: File) => {
+        // YN -->
         const options = await askForRestoreOptions();
         if (!options) {
             // cancelling before the upload must not report an error and must release the file input,
@@ -212,10 +215,12 @@ export function Backup() {
             resetBackupState();
             return;
         }
+        // YN <--
 
         try {
             Notifications.info(t`Restoring backup…`);
 
+            // YN -->
             const response = await requestManager.restoreBackupFile({
                 backup,
                 flags: options.flags,
@@ -223,6 +228,7 @@ export function Backup() {
                 bootstrapDefaultPolicy: options.bootstrap.enabled ? options.bootstrap.defaultPolicy : undefined,
                 bootstrapCategoryOverrides: options.bootstrap.enabled ? options.bootstrap.categoryOverrides : undefined,
             }).response;
+            // YN <--
             backupRestoreId = response.data?.restoreBackup.id;
             setTriggerReRender(Date.now());
         } catch (e) {

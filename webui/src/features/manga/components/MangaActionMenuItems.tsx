@@ -107,6 +107,7 @@ export const MangaActionMenuItems = ({
         onClose();
     };
 
+    // YN -->
     // A full sweep re-downloads every chapter; neither sweep changes the series' policy.
     const startSweep = async (kind: ChapterRevisionSweepKind) => {
         const mangaIds = isSingleMode ? [manga.id] : Mangas.getIds(selectedMangas);
@@ -154,6 +155,7 @@ export const MangaActionMenuItems = ({
             makeToast(t`Could not start the sweep`, 'error', getErrorMessage(e));
         }
     };
+    // YN <--
 
     const { downloadableMangas, downloadedMangas, unreadMangas, readMangas } = useMemo(
         () => ({
@@ -189,6 +191,7 @@ export const MangaActionMenuItems = ({
                     />
                 </NestedMenuItem>
             )}
+            {/* YN --> */}
             {shouldShowMenuItem(!!(isSingleMode ? manga.inLibrary : selectedMangas.length)) && (
                 <>
                     <MenuItem
@@ -203,6 +206,7 @@ export const MangaActionMenuItems = ({
                     />
                 </>
             )}
+            {/* YN <-- */}
             {shouldShowMenuItem(hasDownloadedChapters) && (
                 <MenuItem
                     Icon={Delete}

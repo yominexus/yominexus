@@ -164,16 +164,22 @@ export class AuthManager {
 
     static setAccessToken(token: string): void {
         const {
+            // YN -->
             payload: { exp, sub },
+            // YN <--
         } = AuthManager.decodeToken(token);
 
         assertIsDefined(exp);
+        // YN -->
         assertIsDefined(sub);
+        // YN <--
 
         AuthManager.accessToken = {
             token,
             expireTimestamp: epochToDate(exp).valueOf(),
+            // YN -->
             userId: Number(sub),
+            // YN <--
         };
         AuthManager.notify();
     }

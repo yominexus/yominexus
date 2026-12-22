@@ -40,7 +40,9 @@ object SettingsBackupSettingsHandlerGenerator {
                     "suwayomi.tachidesk.manga.impl.backup.proto.models.BackupServerSettings",
                     "suwayomi.tachidesk.server.serverConfig",
                     "suwayomi.tachidesk.server.settings.SettingsRegistry",
+                    // YN -->
                     "suwayomi.tachidesk.server.user.ARCHIVE_OWNER_ID",
+                    // YN <--
                 ),
                 settings,
             ),
@@ -62,7 +64,9 @@ object SettingsBackupSettingsHandlerGenerator {
         val indentation = 4
         val contentIndentation = indentation * 2
 
+        // YN -->
         appendLine("fun backup(flags: BackupFlags, userId: Int): BackupServerSettings? {".addIndentation(indentation))
+        // YN <--
         appendLine("if (!flags.includeServerSettings) { return null }".addIndentation(contentIndentation))
         appendLine()
         appendLine("return BackupServerSettings(".addIndentation(contentIndentation))
@@ -75,7 +79,9 @@ object SettingsBackupSettingsHandlerGenerator {
         val indentation = 4
         val contentIndentation = indentation * 2
 
+        // YN -->
         appendLine("fun restore(backupServerSettings: BackupServerSettings?, userId: Int) {".addIndentation(indentation))
+        // YN <--
         appendLine("if (backupServerSettings == null) { return }".addIndentation(contentIndentation))
         appendLine()
         appendLine("SettingsUpdater.updateAll(".addIndentation(contentIndentation))
@@ -96,8 +102,10 @@ object SettingsBackupSettingsHandlerGenerator {
             )
         }
         appendLine("),".addIndentation(indentation * 3))
+        // YN -->
         appendLine("userId,".addIndentation(indentation * 3))
         appendLine("skipArchival = userId != ARCHIVE_OWNER_ID,".addIndentation(indentation * 3))
+        // YN <--
         appendLine(")".addIndentation(contentIndentation))
         appendLine("}".addIndentation(indentation))
     }
@@ -116,6 +124,7 @@ object SettingsBackupSettingsHandlerGenerator {
         setting: SettingsRegistry.SettingMetadata,
         indentation: Int,
     ) {
+        // YN -->
         val value = getConfigAccess(setting)
         val backupValue =
             if (setting.group == SettingGroup.ARCHIVAL.value && value != "null") {
@@ -124,6 +133,7 @@ object SettingsBackupSettingsHandlerGenerator {
                 value
             }
         appendLine("${setting.name} = $backupValue,".addIndentation(indentation))
+        // YN <--
     }
 
     private fun getSettingType(

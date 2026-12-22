@@ -97,9 +97,12 @@ public class WebView extends AbsoluteLayout
     // set in the WebView constructor.
     private static volatile boolean sEnforceThreadChecking = false;
     private static CallableArgument<WebView, WebViewProvider> mProviderFactory;
+    // YN -->
     private static boolean sDocumentStartScriptSupported;
+    // YN <--
     private CallableArgument<WebView, WebViewProvider> mLocalProviderFactory;
 
+    // YN -->
     public static void setProviderFactory(CallableArgument<WebView, WebViewProvider> factory) {
         setProviderFactory(factory, false);
     }
@@ -112,6 +115,7 @@ public class WebView extends AbsoluteLayout
     public static boolean isDocumentStartScriptSupported() {
         return sDocumentStartScriptSupported;
     }
+    // YN <--
 
     public class WebViewTransport {
         private WebView mWebview;
@@ -1093,10 +1097,12 @@ public class WebView extends AbsoluteLayout
         return mProvider.getViewDelegate().onHoverEvent(event);
     }
 
+    // YN -->
     @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
         return onTouchEvent(event);
     }
+    // YN <--
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {

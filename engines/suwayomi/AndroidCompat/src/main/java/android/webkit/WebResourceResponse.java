@@ -33,8 +33,10 @@ public class WebResourceResponse {
     private boolean mImmutable;
     private String mMimeType;
     private String mEncoding;
+    // YN -->
     private int mStatusCode = 200;
     private String mReasonPhrase = "OK";
+    // YN <--
     private Map<String, String> mResponseHeaders;
     private InputStream mInputStream;
 

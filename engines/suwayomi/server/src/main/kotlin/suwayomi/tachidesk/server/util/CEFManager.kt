@@ -101,12 +101,14 @@ object CEFManager {
             try {
                 CefHelper.cefApp.value = Result.success(null)
 
+                // YN -->
                 val skipReason = embeddedBrowserSkipReason()
                 if (skipReason != null) {
                     logger.info { skipReason }
                     CefHelper.cefApp.value = Result.failure(CefException(skipReason))
                     return
                 }
+                // YN <--
 
                 CefApp.getInstanceIfAny()?.let {
                     logger.debug { "Getting existing app instance" }
@@ -128,8 +130,10 @@ object CEFManager {
             }
         }
 
+    // YN -->
     private fun isStartPending() =
         embeddedBrowserSkipReason() == null && CefHelper.cefApp.value.let { it.isSuccess && it.getOrNull() == null }
+    // YN <--
 
     private fun requestStart() {
         if (!isStartPending()) return
@@ -142,7 +146,9 @@ object CEFManager {
 
     private suspend fun startAsync(): Unit =
         try {
+            // YN -->
             embeddedBrowserSkipReason()?.let { throw CefException(it) }
+            // YN <--
             logger.info { "Starting CEF" }
             System.loadLibrary("jawt")
 
@@ -158,12 +164,14 @@ object CEFManager {
                     LogSeverity.LOGSEVERITY_DEFAULT
                 },
             ) { config ->
+                // YN -->
                 buildSocksProxyUrl(
                     serverConfig.socksProxyEnabled.value,
                     serverConfig.socksProxyVersion.value,
                     serverConfig.socksProxyHost.value,
                     serverConfig.socksProxyPort.value,
                 )?.let { config.appArgsAsList.add("--proxy-server=$it") }
+                // YN <--
 
                 // this is essentially https://github.com/JetBrains/jcef/blob/5b93e5b916068316f1c8e7f8a59bf958d5ffd6e1/java/org/cef/CefApp.java#L777
                 // we do this here because JCEF has no mechanism to tell us that initalization failed, they just record in an inaccessible future
@@ -617,6 +625,8 @@ object CEFManager {
     }
 }
 
+// YN -->
+
 /**
  * Why the embedded browser must not be initialized, or null when it should be.
  *
@@ -638,3 +648,4 @@ internal fun embeddedBrowserSkipReason(
         provider == WebViewProvider.PROWL_VNC && cdpConfigured -> "CEF is not initialized; extension WebViews use Prowl CDP"
         else -> null
     }
+// YN <--

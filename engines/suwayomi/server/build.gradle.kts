@@ -41,10 +41,12 @@ dependencies {
     implementation(libs.bundles.okhttp)
     implementation(libs.okio)
 
+    // YN -->
     // Prowl-backed extension WebView: CDP client and its Ktor WebSocket transport.
     implementation(libs.chrome.devtools.kotlin)
     implementation(libs.ktor.client.cio)
     implementation(libs.ktor.client.websockets)
+    // YN <--
 
     // Javalin api
     implementation(libs.bundles.javalin)
@@ -94,8 +96,10 @@ dependencies {
 
     // AndroidCompat
     implementation(projects.androidCompat)
+    // YN -->
     compileOnly(libs.android.stubs)
     testImplementation(libs.android.stubs)
+    // YN <--
     implementation(projects.androidCompat.config)
 
     // i18n
@@ -149,7 +153,9 @@ sourceSets {
     }
 }
 
+// YN -->
 val bundledWebUI = providers.gradleProperty("bundledWebUI").map { rootProject.file(it) }
+// YN <--
 
 buildConfig {
     className("BuildConfig")
@@ -161,14 +167,18 @@ buildConfig {
 
     buildConfigField("String", "NAME", quoteWrap(rootProject.name))
     buildConfigField("String", "VERSION", quoteWrap(getTachideskVersion()))
+    // YN -->
     buildConfigField("String", "RELEASE_VERSION", quoteWrap(providers.gradleProperty("releaseVersion").getOrElse("")))
+    // YN <--
     buildConfigField("String", "REVISION", quoteWrap(getTachideskRevision()))
     buildConfigField("String", "BUILD_TYPE", quoteWrap(if (System.getenv("ProductBuildType") == "Stable") "Stable" else "Preview"))
     buildConfigField("long", "BUILD_TIME", Instant.now().epochSecond.toString())
 
+    // YN -->
     buildConfigField("String", "WEBUI_TAG", quoteWrap(if (bundledWebUI.isPresent) getTachideskRevision() else webUIRevisionTag))
 
     buildConfigField("String", "GITHUB", quoteWrap("https://github.com/yominexus/yominexus"))
+    // YN <--
     buildConfigField("String", "DISCORD", quoteWrap("https://discord.gg/DDZdqZWaHA"))
     buildConfigField("String", "JCEF_VERSION", quoteWrap(libs.versions.jcef.get()))
     buildConfigField("String", "JCEF_JBR_RELEASE", quoteWrap(webviewJbrRelease))
@@ -189,10 +199,12 @@ tasks {
             )
         }
         archiveBaseName.set(rootProject.name)
+        // YN -->
         project.providers
             .gradleProperty("archiveFileName")
             .orNull
             ?.let { archiveFileName.set(it) }
+        // YN <--
         archiveVersion.set(getTachideskVersion())
         archiveClassifier.set("")
         destinationDirectory.set(File("$rootDir/server/build"))
@@ -252,12 +264,14 @@ tasks {
     named<Copy>("processResources") {
         duplicatesStrategy = DuplicatesStrategy.INCLUDE
         mustRunAfter("downloadWebUI")
+        // YN -->
         from(bundledWebUI.map { listOf(it) }.orElse(emptyList()))
         filesMatching("WebUI.zip") {
             if (bundledWebUI.isPresent && file != bundledWebUI.get()) {
                 exclude()
             }
         }
+        // YN <--
     }
 
     register<Download>("downloadWebUI") {
@@ -299,6 +313,7 @@ tasks {
         }
     }
 
+    // YN -->
     // The main source set contains generated settings and JTE sources; both ktlint tasks
     // must schedule the generators rather than merely running after them.
     listOf(runKtlintCheckOverMainSourceSet, runKtlintFormatOverMainSourceSet).forEach { ktlintTask ->
@@ -306,6 +321,7 @@ tasks {
             dependsOn(generateJte, ":server:server-config-generate:generateSettings")
         }
     }
+    // YN <--
 
     compileKotlin {
         dependsOn(":server:server-config-generate:generateSettings")

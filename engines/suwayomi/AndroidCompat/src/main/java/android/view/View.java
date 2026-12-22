@@ -4350,9 +4350,12 @@ public class View implements Drawable.Callback, KeyEvent.Callback,
     protected void onFinishInflate() {
     }
 
+    // YN -->
     private volatile WebViewResources webViewResources;
+    // YN <--
 
     public Resources getResources() {
+        // YN -->
         WebViewResources resources = webViewResources;
         if (resources == null) {
             synchronized (this) {
@@ -4364,6 +4367,7 @@ public class View implements Drawable.Callback, KeyEvent.Callback,
             }
         }
         return resources;
+        // YN <--
     }
 
     @Override

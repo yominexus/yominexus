@@ -318,7 +318,9 @@ export const DebugInformation = () => {
                         : '-',
                 },
                 Server: {
+                    // YN -->
                     Release: aboutServer?.releaseVersion,
+                    // YN <--
                     Version: aboutServer?.version,
                     Channel: aboutServer?.buildType,
                     'Build time': aboutServer?.buildTime

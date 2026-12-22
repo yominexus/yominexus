@@ -16,6 +16,7 @@ export const WEBVIEW_CLEAR_CACHE_COOKIES = gql`
     }
 `;
 
+// YN -->
 export const OPEN_WEB_VIEW = gql`
     mutation OPEN_WEB_VIEW($input: OpenWebViewInput!) {
         openWebView(input: $input) {
@@ -34,3 +35,4 @@ export const CLOSE_WEB_VIEW = gql`
         }
     }
 `;
+// YN <--

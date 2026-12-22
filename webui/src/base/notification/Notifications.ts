@@ -100,5 +100,7 @@ export class Notifications {
     }
 }
 
+// YN -->
 export const makeToast = (message: string, variant: Variant, description?: string): SnackbarKey =>
     Notifications.show(message, description, { variant });
+// YN <--

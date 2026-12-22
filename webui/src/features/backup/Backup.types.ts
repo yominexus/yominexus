@@ -26,7 +26,9 @@ export type AutoBackupFlag = Pick<
     | 'autoBackupIncludeHistory'
     | 'autoBackupIncludeManga'
     | 'autoBackupIncludeServerSettings'
+    // YN -->
     | 'autoBackupIncludeUserSettings'
+    // YN <--
     | 'autoBackupIncludeTracking'
     | 'autoBackupIncludeUserSettings'
 >;
@@ -45,7 +47,9 @@ export type BackupSettingsType = Pick<
     | 'autoBackupIncludeHistory'
     | 'autoBackupIncludeManga'
     | 'autoBackupIncludeServerSettings'
+    // YN -->
     | 'autoBackupIncludeUserSettings'
+    // YN <--
     | 'autoBackupIncludeTracking'
     | 'autoBackupIncludeUserSettings'
 >;

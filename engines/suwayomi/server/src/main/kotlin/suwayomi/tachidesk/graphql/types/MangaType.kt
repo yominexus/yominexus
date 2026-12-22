@@ -48,6 +48,7 @@ class MangaType(
     val genre: List<String>,
     val status: MangaStatus,
     val updateStrategy: UpdateStrategy,
+    // YN -->
     /** the policy actually applied: the per-series override when set, the global default otherwise */
     val acquisitionPolicy: MangaAcquisitionPolicy,
     /** the per-series override; null inherits the configurable global default */
@@ -60,6 +61,7 @@ class MangaType(
     val acceptedRevisionRetention: Int?,
     /** The retention actually applied to this series: the override when set, the global default otherwise. */
     val effectiveAcceptedRevisionRetention: Int,
+    // YN <--
     val realUrl: String?,
     var lastFetchedAt: Long?, // todo
     var chaptersLastFetchedAt: Long?, // todo
@@ -95,7 +97,9 @@ class MangaType(
                 )?.clear(mangaId)
             dataFetchingEnvironment.getDataLoader<Int, List<MangaMetaType>>("MangaMetaDataLoader")?.clear(mangaId)
             dataFetchingEnvironment.getDataLoader<Int, CategoryNodeList>("CategoriesForMangaDataLoader")?.clear(mangaId)
+            // YN -->
             dataFetchingEnvironment.getDataLoader<Int, CanonicalSourceBindingType>("CanonicalBindingForMangaDataLoader")?.clear(mangaId)
+            // YN <--
         }
     }
 
@@ -113,10 +117,12 @@ class MangaType(
         row[MangaTable.genre].toGenreList(),
         MangaStatus.valueOf(row[MangaTable.status]),
         UpdateStrategy.valueOf(row[MangaTable.updateStrategy]),
+        // YN -->
         row.storedAcquisitionPolicyOverride().effectiveAcquisitionPolicy(),
         row.storedAcquisitionPolicyOverride(),
         row[MangaTable.acceptedRevisionRetention],
         row[MangaTable.acceptedRevisionRetention] ?: serverConfig.acceptedRevisionRetention.value,
+        // YN <--
         row[MangaTable.realUrl],
         row[MangaTable.lastFetchedAt],
         row[MangaTable.chaptersLastFetchedAt],
@@ -185,6 +191,8 @@ class MangaType(
     fun meta(dataFetchingEnvironment: DataFetchingEnvironment): CompletableFuture<List<MangaMetaType>> =
         dataFetchingEnvironment.getValueFromDataLoader<Int, List<MangaMetaType>>("MangaMetaDataLoader", id)
 
+    // YN -->
+
     /**
      * The canonical work binding of this manga, or null while it is unbound.
      *
@@ -203,6 +211,7 @@ class MangaType(
      */
     fun canonicalAcquisitionEligible(dataFetchingEnvironment: DataFetchingEnvironment): CompletableFuture<Boolean> =
         canonicalBinding(dataFetchingEnvironment).thenApply { it?.acquisitionEligible ?: true }
+    // YN <--
 
     fun categories(dataFetchingEnvironment: DataFetchingEnvironment): CompletableFuture<CategoryNodeList> =
         dataFetchingEnvironment.getNodeListFromDataLoaders("CategoriesForMangaDataLoader", "CategoryCountForMangaDataLoader", id) {

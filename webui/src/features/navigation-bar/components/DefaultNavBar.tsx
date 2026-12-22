@@ -48,7 +48,9 @@ export function DefaultNavBar() {
     const handleBack = useBackButton();
     const isMobileWidth = MediaQuery.useIsMobileWidth();
     const isTabletWidth = MediaQuery.useIsTabletWidth();
+    // YN -->
     const isArchiveOwner = useIsArchiveOwner();
+    // YN <--
 
     const {
         settings: { hideHistory },
@@ -75,12 +77,16 @@ export function DefaultNavBar() {
         () =>
             NavigationBarUtil.filterItems(NAVIGATION_BAR_ITEMS, {
                 hideHistory,
+                // YN -->
                 hideArchive: !isArchiveOwner,
+                // YN <--
                 hideBoth: false,
                 hideDesktop: isMobileWidth,
                 hideMobile: !isMobileWidth,
             }),
+        // YN -->
         [isMobileWidth, hideHistory, isArchiveOwner],
+        // YN <--
     );
     const NavBarComponent = useMemo(() => (isMobileWidth ? MobileBottomBar : DesktopSideBar), [isMobileWidth]);
 

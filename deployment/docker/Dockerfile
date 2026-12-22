@@ -1,10 +1,13 @@
+# YN -->
 FROM rclone/rclone:1.75.1 AS rclone
+# YN <--
 
 FROM eclipse-temurin:25.0.5.1_2-jdk-noble AS build
 
 ARG TACHIDESK_ABORT_HANDLER_DOWNLOAD_URL
 
 # build abort handler
+# YN -->
 RUN mkdir -p /abort-handler && if [ -n "$TACHIDESK_ABORT_HANDLER_DOWNLOAD_URL" ]; then \
       apt-get update && \
       apt-get -y install -y curl gcc && \
@@ -16,6 +19,7 @@ RUN mkdir -p /abort-handler && if [ -n "$TACHIDESK_ABORT_HANDLER_DOWNLOAD_URL" ]
       apt-get clean && \
       rm -rf /var/lib/apt/lists/* || exit 1; \
     fi
+# YN <--
 
 FROM eclipse-temurin:25.0.5.1_2-jre-noble
 
@@ -32,6 +36,7 @@ RUN apt-get update && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
+# YN -->
 # rclone CLI: required inside the app image so archival durability verification and
 # signed-link generation (`rclone lsjson` / `rclone link`) run against the remote
 # directly instead of through the FUSE mount served by the compose sidecar. Copying
@@ -41,6 +46,7 @@ COPY --from=rclone /usr/local/bin/rclone /usr/local/bin/rclone
 RUN rclone version
 
 COPY --chmod=755 deployment/docker/scripts/kcef_download.sh /root/kcef_download.sh
+# YN <--
 
 # install CEF dependencies
 # fonts are for asian characters: https://unix.stackexchange.com/a/149368
@@ -56,7 +62,9 @@ RUN if [ "$TACHIDESK_KCEF" = "y" ] || ([ "$TACHIDESK_KCEF" = "" ] && ([ "$TARGET
       rm -rf /var/lib/apt/lists/* || exit 1; \
     fi
 
+# YN -->
 COPY --from=build /abort-handler/ /opt/
+# YN <--
 
 # Create a user to run as
 # .X11-unix must be created by root
@@ -70,6 +78,7 @@ RUN userdel -r ubuntu && \
       mkdir /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix; \
     fi
 
+# YN -->
 COPY --chmod=755 deployment/docker/scripts/create_server_conf.sh /home/suwayomi/create_server_conf.sh
 COPY --chmod=755 deployment/docker/scripts/startup_script.sh /home/suwayomi/startup_script.sh
 COPY build/YomiNexus.jar /home/suwayomi/startup/tachidesk_latest.jar
@@ -79,6 +88,7 @@ RUN chmod 777 -R /home/suwayomi && \
 
 LABEL org.opencontainers.image.title="YomiNexus" \
       org.opencontainers.image.licenses="MPL-2.0"
+# YN <--
 
 ENV HOME=/home/suwayomi
 # Memory freed by the JDK's native code (image decoding, zlib) otherwise stays in glibc's per-thread arenas and the

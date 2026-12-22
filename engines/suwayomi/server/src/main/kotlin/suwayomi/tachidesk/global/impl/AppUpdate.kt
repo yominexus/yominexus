@@ -25,6 +25,7 @@ data class UpdateDataClass(
 )
 
 object AppUpdate {
+    // YN -->
     // YomiNexus publishes both channels from its own repository. The stable channel is the newest
     // non-prerelease release, which is what GitHub's /releases/latest returns; the preview channel
     // is the newest release of any kind, so it has to read the list endpoint because /releases/latest
@@ -35,9 +36,12 @@ object AppUpdate {
         "https://api.github.com/repos/yominexus/yominexus/releases?per_page=1"
 
     private val logger = KotlinLogging.logger {}
+
+    // YN <--
     private val json: Json by injectLazy()
     private val network: NetworkHelper by injectLazy()
 
+    // YN -->
     suspend fun checkUpdate(): List<UpdateDataClass> =
         listOf(
             "Stable" to LATEST_STABLE_CHANNEL_URL,
@@ -70,4 +74,5 @@ object AppUpdate {
             logger.warn(e) { "Failed to look up the $channel release" }
             null
         }
+    // YN <--
 }

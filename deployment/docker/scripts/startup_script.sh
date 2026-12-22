@@ -58,6 +58,7 @@ sed -i -r "s/server.webUIFlavor = \"*([a-zA-Z0-9_]+)\"*( #)?/server.webUIFlavor 
 sed -i -r "s/server.webUIChannel = \"*([a-zA-Z0-9_]+)\"*( #)?/server.webUIChannel = ${WEB_UI_CHANNEL:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
 sed -i -r "s/server.webUIUpdateCheckInterval = ([0-9]+|[a-zA-Z]+)( #)?/server.webUIUpdateCheckInterval = ${WEB_UI_UPDATE_INTERVAL:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
 
+# YN -->
 # With the "Custom" flavor the server serves the data directory copy as-is and never manages it,
 # so the image syncs that copy with the WebUI.zip bundled in the jar; otherwise an upgrade would
 # keep serving the previously extracted WebUI.
@@ -78,6 +79,7 @@ if [ "${WEB_UI_FLAVOR:-}" = "Custom" ]; then
   fi
   rm -rf "$webui_tmp"
 fi
+# YN <--
 
 # downloader
 sed -i -r "s/server.downloadAsCbz = ([0-9]+|[a-zA-Z]+)( #)?/server.downloadAsCbz = ${DOWNLOAD_AS_CBZ:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
@@ -138,6 +140,7 @@ sed -i -r "s/server.flareSolverrSessionName = \"(.*?)\"( #)?/server.flareSolverr
 sed -i -r "s/server.flareSolverrSessionTtl = ([0-9]+|[a-zA-Z]+)( #)?/server.flareSolverrSessionTtl = ${FLARESOLVERR_SESSION_TTL:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
 sed -i -r "s/server.flareSolverrAsResponseFallback = ([0-9]+|[a-zA-Z]+)( #)?/server.flareSolverrAsResponseFallback = ${FLARESOLVERR_RESPONSE_AS_FALLBACK:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
 
+# YN -->
 # archival
 # The archive root is a mounted object-storage view (/archive); the staging root stays local.
 # ARCHIVE_RCLONE_* let the image run direct-remote verification with the same rclone.conf.
@@ -145,6 +148,7 @@ sed -i -r "s|server.archivePath = \"(.*?)\"( #)?|server.archivePath = \"${ARCHIV
 sed -i -r "s|server.archiveStagingPath = \"(.*?)\"( #)?|server.archiveStagingPath = \"${ARCHIVE_STAGING_PATH:-\1}\" #|" /home/suwayomi/.local/share/Tachidesk/server.conf
 sed -i -r "s|server.archiveRcloneRemote = \"(.*?)\"( #)?|server.archiveRcloneRemote = \"${ARCHIVE_RCLONE_REMOTE:-\1}\" #|" /home/suwayomi/.local/share/Tachidesk/server.conf
 sed -i -r "s|server.archiveRcloneExecutable = \"(.*?)\"( #)?|server.archiveRcloneExecutable = \"${ARCHIVE_RCLONE_EXECUTABLE:-\1}\" #|" /home/suwayomi/.local/share/Tachidesk/server.conf
+# YN <--
 
 # database
 sed -i -r "s/server.databaseType = \"*([a-zA-Z0-9_]+)\"*( #)?/server.databaseType = ${DATABASE_TYPE:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
@@ -157,8 +161,10 @@ sed -i -r "s/server.hikariMaxPoolSize = ([0-9]+|[a-zA-Z]+)( #)?/server.hikariMax
 
 # webview
 sed -i -r "s/server.kcefEnabled = ([0-9]+|[a-zA-Z]+)( #)?/server.kcefEnabled = ${KCEF_ENABLED:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
+# YN -->
 sed -i -r "s/server.webViewProvider = \"*([a-zA-Z0-9_]+)\"*( #)?/server.webViewProvider = ${WEB_VIEW_PROVIDER:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
 sed -i -r "s|server.webViewVncUrl = \"(.*?)\"( #)?|server.webViewVncUrl = \"${WEB_VIEW_VNC_URL:-\1}\" #|" /home/suwayomi/.local/share/Tachidesk/server.conf
+# YN <--
 
 rm -rf /home/suwayomi/.local/share/Tachidesk/cache/kcef/Singleton*
 

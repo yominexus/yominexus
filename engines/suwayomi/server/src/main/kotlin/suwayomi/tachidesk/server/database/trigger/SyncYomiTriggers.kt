@@ -6,6 +6,7 @@ import java.sql.ResultSet
 import kotlin.random.Random
 import kotlin.time.Clock
 
+// YN -->
 // M0056, M0066 and M0070 triggers must remain loadable until M0082 replaces the single-user schema.
 private fun ResultSet.bumpVersionOnWatchedColumnChange(
     oldRow: ResultSet,
@@ -35,6 +36,7 @@ class UpdateMangaVersionTrigger : TriggerAdapter() {
         newRow.bumpVersionOnWatchedColumnChange(oldRow, MANGA_VERSION_WATCHED_COLUMNS)
     }
 }
+// YN <--
 
 @Suppress("unused")
 class UpdateMangaUserVersionTrigger : TriggerAdapter() {
@@ -48,6 +50,7 @@ class UpdateMangaUserVersionTrigger : TriggerAdapter() {
             oldRow.getBoolean("in_library") != newRow.getBoolean("in_library") ||
                 oldRow.getLong("in_library_at") != newRow.getLong("in_library_at")
         if (!isSyncing && hasChanged) {
+// YN -->
             newRow.updateLong("version", newRow.getLong("version") + 1)
         }
     }
@@ -77,6 +80,7 @@ class UpdateMangaVersionWithArchivalRetentionTrigger : TriggerAdapter() {
         newRow.bumpVersionOnWatchedColumnChange(oldRow, MANGA_VERSION_WATCHED_COLUMNS_WITH_ARCHIVAL_RETENTION)
     }
 }
+// YN <--
 
 @Deprecated("Removed, but needs to be kept due to migrations")
 class UpdateChapterAndMangaVersionTrigger : DeprecatedTrigger()
@@ -113,6 +117,7 @@ private fun ResultSet.stampLastModifiedAt(
     updateLong("last_modified_at", Clock.System.now().epochSeconds)
 }
 
+// YN -->
 private val MANGA_LAST_MODIFIED_WATCHED_COLUMNS = listOf("url", "description", "in_library", "version")
 private val MANGA_LAST_MODIFIED_WATCHED_COLUMNS_WITH_ACQUISITION_POLICY =
     MANGA_LAST_MODIFIED_WATCHED_COLUMNS + "acquisition_policy"
@@ -129,6 +134,7 @@ class UpdateMangaLastModifiedAtTrigger : TriggerAdapter() {
         newRow.stampLastModifiedAt(oldRow, MANGA_LAST_MODIFIED_WATCHED_COLUMNS)
     }
 }
+// YN <--
 
 @Suppress("unused")
 class UpdateMangaUserLastModifiedAtTrigger : TriggerAdapter() {
@@ -141,6 +147,7 @@ class UpdateMangaUserLastModifiedAtTrigger : TriggerAdapter() {
     }
 }
 
+// YN -->
 // M0066 replacement for UpdateMangaLastModifiedAtTrigger; additionally watches acquisition_policy.
 @Suppress("unused")
 class UpdateMangaLastModifiedAtWithAcquisitionPolicyTrigger : TriggerAdapter() {
@@ -165,6 +172,7 @@ class UpdateMangaLastModifiedAtWithArchivalRetentionTrigger : TriggerAdapter() {
         newRow.stampLastModifiedAt(oldRow, MANGA_LAST_MODIFIED_WATCHED_COLUMNS_WITH_ARCHIVAL_RETENTION)
     }
 }
+// YN <--
 
 @Deprecated("Removed, but needs to be kept due to migrations")
 class UpdateChapterLastModifiedAtTrigger : DeprecatedTrigger()
@@ -187,9 +195,12 @@ class UpdateMangaBumpUserVersionsTrigger : TriggerAdapter() {
         oldRow: ResultSet,
         newRow: ResultSet,
     ) {
+        // YN -->
         val sharedChanged =
+            // YN <--
             oldRow.getString("url") != newRow.getString("url") ||
                 oldRow.getString("description") != newRow.getString("description")
+        // YN -->
         val archiveChanged =
             oldRow.getString("acquisition_policy") != newRow.getString("acquisition_policy") ||
                 oldRow.getObject("accepted_revision_retention") != newRow.getObject("accepted_revision_retention")
@@ -203,6 +214,7 @@ class UpdateMangaBumpUserVersionsTrigger : TriggerAdapter() {
             it.setInt(2, newRow.getInt("id"))
             it.executeUpdate()
         }
+        // YN <--
     }
 }
 

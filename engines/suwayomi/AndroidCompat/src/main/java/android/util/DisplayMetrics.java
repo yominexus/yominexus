@@ -1,3 +1,4 @@
+// YN: rewritten, does not follow the upstream file
 package android.util;
 
 /** Screen metrics for JVM-backed WebViews. Chromium coordinates use CSS pixels (density 1). */

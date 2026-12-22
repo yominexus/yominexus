@@ -26,6 +26,7 @@ class SettingsMutation {
         val settings: SettingsType,
     )
 
+    // YN -->
     @GraphQLIgnore
     fun updateSettings(
         settings: Settings,
@@ -39,6 +40,7 @@ class SettingsMutation {
 
         SettingsUpdater.updateAll(settings, userId, skipArchival)
     }
+    // YN <--
 
     @RequireAuth
     fun setSettings(
@@ -50,14 +52,18 @@ class SettingsMutation {
     ): SetSettingsPayload {
         val (clientMutationId, settings) = input
 
+        // YN -->
         SettingsUpdater.requireArchiveOwner(userId, settings)
+        // YN <--
         SettingsCompat.applyMovedSettingsToUser(userId, settings)
 
         if (!permissions.hasPermission(UserPermission.MANAGE_SETTINGS)) {
             return SetSettingsPayload(clientMutationId, SettingsType.masked(userId))
         }
 
+        // YN -->
         updateSettings(settings, userId)
+        // YN <--
 
         return SetSettingsPayload(clientMutationId, SettingsType(userId))
     }
@@ -87,9 +93,13 @@ class SettingsMutation {
             return ResetSettingsPayload(clientMutationId, SettingsType.masked(userId))
         }
 
+        // YN -->
         if (userId == ARCHIVE_OWNER_ID) GlobalConfigManager.resetUserConfig()
+        // YN <--
         val settings = SettingsType.defaults()
+        // YN -->
         updateSettings(settings, userId, skipArchival = userId != ARCHIVE_OWNER_ID)
+        // YN <--
 
         return ResetSettingsPayload(clientMutationId, settings)
     }

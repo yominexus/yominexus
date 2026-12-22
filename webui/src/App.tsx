@@ -69,7 +69,9 @@ const { ExtensionInfo } = loadable(
     lazyLoadFallback,
 );
 const { Updates } = loadable(() => import('@/features/updates/screens/Updates.tsx'), lazyLoadFallback);
+// YN -->
 const { Archive } = loadable(() => import('@/features/archive/screens/Archive.tsx'), lazyLoadFallback);
+// YN <--
 const { History } = loadable(() => import('@/features/history/screens/History.tsx'), lazyLoadFallback);
 const { LibrarySettings } = loadable(() => import('@/features/library/screens/LibrarySettings.tsx'), lazyLoadFallback);
 const { DownloadSettings } = loadable(
@@ -110,7 +112,9 @@ const { ExtensionStores } = loadable(
     () => import('@/features/extension/store/screens/ExtensionStores.tsx'),
     lazyLoadFallback,
 );
+// YN -->
 const { WebView } = loadable(() => import('@/features/web-view/screens/WebView.tsx'), lazyLoadFallback);
+// YN <--
 
 if (import.meta.env.DEV) {
     // Adds messages only in a dev environment
@@ -203,7 +207,9 @@ const PrivateRoutes = () => {
 const MainApp = () => {
     const { navBarWidth, appBarHeight, bottomBarHeight } = useNavBarContext();
     const isMobileWidth = MediaQuery.useIsMobileWidth();
+    // YN -->
     const isArchiveOwner = useIsArchiveOwner();
+    // YN <--
 
     const {
         settings: { hideHistory },
@@ -319,10 +325,12 @@ const MainApp = () => {
                         </Route>
                         <Route path={AppRoutes.library.match} element={<Library />} />
                         <Route path={AppRoutes.updates.match} element={<Updates />} />
+                        {/* YN --> */}
                         <Route
                             path={AppRoutes.archive.match}
                             element={isArchiveOwner ? <Archive /> : <Navigate to={AppRoutes.library.path()} replace />}
                         />
+                        {/* YN <-- */}
                         {!hideHistory && <Route path={AppRoutes.history.match} element={<History />} />}
                         <Route path={AppRoutes.browse.match} element={<Browse />} />
                         <Route path={AppRoutes.browse.match} element={<Browse />} />
@@ -334,7 +342,9 @@ const MainApp = () => {
                             />
                         </Route>
                         <Route path={AppRoutes.tracker.match} element={<TrackerOAuthLogin />} />
+                        {/* YN --> */}
                         <Route path={AppRoutes.webView.match} element={<WebView />} />
+                        {/* YN <-- */}
                     </Route>
                 </Routes>
             </ErrorBoundary>
