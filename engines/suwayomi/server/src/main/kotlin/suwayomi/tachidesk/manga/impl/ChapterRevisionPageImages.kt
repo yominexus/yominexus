@@ -8,6 +8,7 @@ package suwayomi.tachidesk.manga.impl
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import io.github.oshai.kotlinlogging.KotlinLogging
+import yominexus.core.ChapterRevisionStaging
 import java.awt.image.BufferedImage
 import java.io.BufferedInputStream
 import java.io.Closeable

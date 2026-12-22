@@ -26,6 +26,7 @@ import suwayomi.tachidesk.manga.model.table.toDataClass
 import suwayomi.tachidesk.server.ApplicationDirs
 import suwayomi.tachidesk.server.serverConfig
 import uy.kohesive.injekt.injectLazy
+import yominexus.core.ChapterRevisionStaging
 import java.io.File
 import java.time.Instant
 

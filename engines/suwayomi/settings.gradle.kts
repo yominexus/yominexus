@@ -8,4 +8,9 @@ include("server:server-config-generate")
 include("AndroidCompat")
 include("AndroidCompat:Config")
 
+// YN -->
+include("core")
+project(":core").projectDir = file("../../core")
+// YN <--
+
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")

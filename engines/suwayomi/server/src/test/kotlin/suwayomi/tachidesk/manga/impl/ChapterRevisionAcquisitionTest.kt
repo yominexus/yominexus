@@ -7,7 +7,6 @@ package suwayomi.tachidesk.manga.impl
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-import eu.kanade.tachiyomi.source.model.Page
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.selectAll
@@ -36,44 +35,44 @@ import suwayomi.tachidesk.test.ApplicationTest
 import suwayomi.tachidesk.test.clearTables
 import suwayomi.tachidesk.test.createChapters
 import suwayomi.tachidesk.test.createLibraryManga
+import yominexus.core.ChapterRevisionStaging
+import yominexus.core.ChapterRevisionValidation
+import yominexus.core.ChapterSource
+import yominexus.core.ChapterSourceException
+import yominexus.core.SourceChapter
+import yominexus.core.SourcePage
 import java.io.ByteArrayInputStream
 import java.io.File
-import java.io.InputStream
 import java.util.UUID
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ChapterRevisionAcquisitionTest : ApplicationTest() {
     private val stagingRoot: File = File("build/tmp/chapter-revision-staging-${UUID.randomUUID()}")
 
-    private fun processor(access: ChapterRevisionSourceAccess) =
-        ChapterRevisionAcquisitionProcessor(sourceAccess = access, stagingRoot = { stagingRoot })
+    private fun processor(access: ChapterSource) = ChapterRevisionAcquisitionProcessor(source = access, stagingRoot = { stagingRoot })
 
     /** A minimal PNG so the staged files pass the image type check. */
     private fun pngBytes(marker: Int): ByteArray =
         byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A) + ByteArray(24) { marker.toByte() }
 
     /** Returns null to simulate a source that can not serve the revision. */
-    private class FakeSourceAccess(
-        private val content: (ChapterRevisionDataClass) -> List<ByteArray>?,
-    ) : ChapterRevisionSourceAccess {
+    private class FakeSource(
+        private val content: (SourceChapter) -> List<ByteArray>?,
+    ) : ChapterSource {
         var pageListRequests = 0
             private set
         var pageRequests = 0
             private set
 
-        override suspend fun getPageList(revision: ChapterRevisionDataClass): List<Page> {
+        override suspend fun getPages(chapter: SourceChapter): List<SourcePage> {
             pageListRequests++
-            val pages = content(revision) ?: throw ChapterRevisionSourceException("source unavailable")
-            return pages.indices.map { Page(it) }
-        }
-
-        override suspend fun openPage(
-            revision: ChapterRevisionDataClass,
-            page: Page,
-        ): InputStream {
-            pageRequests++
-            val pages = content(revision) ?: throw ChapterRevisionSourceException("source unavailable")
-            return ByteArrayInputStream(pages[page.index])
+            val pages = content(chapter) ?: throw ChapterSourceException("source unavailable")
+            return pages.map { page ->
+                SourcePage {
+                    pageRequests++
+                    page.inputStream()
+                }
+            }
         }
     }
 
@@ -106,7 +105,7 @@ class ChapterRevisionAcquisitionTest : ApplicationTest() {
     }
 
     private fun acquire(
-        access: ChapterRevisionSourceAccess,
+        access: ChapterSource,
         now: Long = 50,
     ): ChapterRevisionDataClass {
         val claimed = ChapterRevision.claimNextQueued(now = now)!!
@@ -168,7 +167,7 @@ class ChapterRevisionAcquisitionTest : ApplicationTest() {
     @Test
     fun `acquisition stores a relative path and the ordered page count`() {
         val candidate = createCandidate("ACQ_COMPLETE", MangaAcquisitionPolicy.AUTO)
-        val access = FakeSourceAccess { listOf(pngBytes(1), pngBytes(2)) }
+        val access = FakeSource { listOf(pngBytes(1), pngBytes(2)) }
 
         val completed = acquire(access)
 
@@ -190,7 +189,7 @@ class ChapterRevisionAcquisitionTest : ApplicationTest() {
         val first = createCandidate("ACQ_HASH_A", MangaAcquisitionPolicy.AUTO)
         val second = createCandidate("ACQ_HASH_B", MangaAcquisitionPolicy.AUTO)
         val pages = listOf(pngBytes(3), pngBytes(4))
-        val access = FakeSourceAccess { pages }
+        val access = FakeSource { pages }
 
         val firstCompleted = acquire(access, now = 50)
         val secondCompleted = acquire(access, now = 51)
@@ -210,7 +209,7 @@ class ChapterRevisionAcquisitionTest : ApplicationTest() {
         ChapterRevisionStaging.writePage(directory, 0, ByteArrayInputStream(pngBytes(7)))
         ChapterRevisionStaging.writePage(directory, 1, ByteArrayInputStream(pngBytes(8)))
 
-        val access = FakeSourceAccess { fail("a finalized directory must not be downloaded again") }
+        val access = FakeSource { fail("a finalized directory must not be downloaded again") }
 
         val completed = acquire(access)
 
@@ -226,7 +225,7 @@ class ChapterRevisionAcquisitionTest : ApplicationTest() {
         val partialDirectory = ChapterRevisionStaging.partialDirectory(stagingRoot, candidate.candidateKey).apply { mkdirs() }
         ChapterRevisionStaging.writePage(partialDirectory, 0, ByteArrayInputStream(pngBytes(11)))
 
-        val access = FakeSourceAccess { listOf(pngBytes(11), pngBytes(12)) }
+        val access = FakeSource { listOf(pngBytes(11), pngBytes(12)) }
 
         val completed = acquire(access)
 
@@ -242,7 +241,7 @@ class ChapterRevisionAcquisitionTest : ApplicationTest() {
             ChapterRevisionStaging.partialDirectory(stagingRoot, candidate.candidateKey).apply { mkdirs() }
         File(partialDirectory, "${ChapterRevisionStaging.pageFileName(0)}.tmp").writeText("truncated")
 
-        val access = FakeSourceAccess { listOf(pngBytes(21)) }
+        val access = FakeSource { listOf(pngBytes(21)) }
 
         val completed = acquire(access)
 
@@ -255,10 +254,8 @@ class ChapterRevisionAcquisitionTest : ApplicationTest() {
     fun `a failing candidate does not stop the queue`() {
         val failing = createCandidate("ACQ_FAIL", MangaAcquisitionPolicy.AUTO)
         val succeeding = createCandidate("ACQ_OK", MangaAcquisitionPolicy.AUTO)
-        val access =
-            FakeSourceAccess { revision ->
-                if (revision.id == failing.id) null else listOf(pngBytes(9))
-            }
+        var requests = 0
+        val access = FakeSource { if (requests++ == 0) null else listOf(pngBytes(9)) }
         val loop = ChapterRevisionAcquisitionLoop(processor(access))
 
         runBlocking {
@@ -276,8 +273,8 @@ class ChapterRevisionAcquisitionTest : ApplicationTest() {
         val empty = createCandidate("ACQ_EMPTY", MangaAcquisitionPolicy.AUTO)
         val broken = createCandidate("ACQ_BROKEN", MangaAcquisitionPolicy.AUTO)
 
-        val emptyCompleted = acquire(FakeSourceAccess { emptyList() }, now = 50)
-        val brokenCompleted = acquire(FakeSourceAccess { listOf(pngBytes(1), ByteArray(0)) }, now = 51)
+        val emptyCompleted = acquire(FakeSource { emptyList() }, now = 50)
+        val brokenCompleted = acquire(FakeSource { listOf(pngBytes(1), ByteArray(0)) }, now = 51)
 
         assertEquals(empty.id, emptyCompleted.id)
         assertEquals(ChapterAcquisitionState.VALIDATION_FAILED, emptyCompleted.acquisitionState)

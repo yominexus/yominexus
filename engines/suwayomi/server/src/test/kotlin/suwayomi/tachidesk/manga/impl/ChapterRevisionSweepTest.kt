@@ -47,6 +47,7 @@ import suwayomi.tachidesk.test.ApplicationTest
 import suwayomi.tachidesk.test.clearTables
 import suwayomi.tachidesk.test.createChapters
 import suwayomi.tachidesk.test.createLibraryManga
+import yominexus.core.ChapterRevisionStaging
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.CountDownLatch

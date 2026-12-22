@@ -12,6 +12,7 @@ import kotlinx.coroutines.CancellationException
 import suwayomi.tachidesk.manga.impl.util.storage.ImageUtil
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionComparisonDataClass
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDataClass
+import yominexus.core.ChapterRevisionStaging
 import java.io.Closeable
 import java.io.File
 import java.io.IOException

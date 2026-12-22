@@ -7,7 +7,6 @@ package suwayomi.tachidesk.manga.impl
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-import eu.kanade.tachiyomi.source.model.Page
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -33,10 +32,11 @@ import suwayomi.tachidesk.test.ApplicationTest
 import suwayomi.tachidesk.test.clearTables
 import suwayomi.tachidesk.test.createChapters
 import suwayomi.tachidesk.test.createLibraryManga
-import java.io.ByteArrayInputStream
+import yominexus.core.ChapterRevisionStaging
+import yominexus.core.ChapterSource
+import yominexus.core.SourcePage
 import java.io.File
 import java.io.IOException
-import java.io.InputStream
 import java.util.UUID
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -52,16 +52,7 @@ class ChapterRevisionArchiveVerificationTest : ApplicationTest() {
     private fun pngBytes(marker: Int): ByteArray =
         byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A) + ByteArray(24) { marker.toByte() }
 
-    private class FakeSourceAccess(
-        private val content: List<ByteArray>,
-    ) : ChapterRevisionSourceAccess {
-        override suspend fun getPageList(revision: ChapterRevisionDataClass): List<Page> = content.indices.map { Page(it) }
-
-        override suspend fun openPage(
-            revision: ChapterRevisionDataClass,
-            page: Page,
-        ): InputStream = ByteArrayInputStream(content[page.index])
-    }
+    private fun sourceOf(content: List<ByteArray>) = ChapterSource { content.map { page -> SourcePage { page.inputStream() } } }
 
     /** Records every command and answers with a fixed result. */
     private class RecordingRunner(
@@ -166,7 +157,7 @@ class ChapterRevisionArchiveVerificationTest : ApplicationTest() {
 
         runBlocking {
             ChapterRevisionAcquisitionProcessor(
-                sourceAccess = FakeSourceAccess(listOf(pngBytes(1), pngBytes(2))),
+                source = sourceOf(listOf(pngBytes(1), pngBytes(2))),
                 stagingRoot = { stagingRoot },
             ).process(ChapterRevision.claimNextQueued(now = 50)!!)
         }

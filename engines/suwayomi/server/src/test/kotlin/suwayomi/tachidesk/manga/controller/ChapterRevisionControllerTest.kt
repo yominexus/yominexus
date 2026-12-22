@@ -18,7 +18,6 @@ import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
-import suwayomi.tachidesk.manga.impl.ChapterRevisionStaging
 import suwayomi.tachidesk.manga.model.dataclass.ChapterAcquisitionState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterArchiveState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionComparisonState
@@ -34,6 +33,7 @@ import suwayomi.tachidesk.test.ApplicationTest
 import suwayomi.tachidesk.test.clearTables
 import uy.kohesive.injekt.Injekt
 import uy.kohesive.injekt.api.get
+import yominexus.core.ChapterRevisionStaging
 import java.awt.image.BufferedImage
 import java.io.File
 import javax.imageio.ImageIO

@@ -1,4 +1,4 @@
-package suwayomi.tachidesk.manga.impl
+package yominexus.core
 
 /*
  * Copyright (C) Contributors to the Suwayomi project
@@ -7,8 +7,6 @@ package suwayomi.tachidesk.manga.impl
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-import suwayomi.tachidesk.manga.impl.util.storage.ImageResponse
-import suwayomi.tachidesk.manga.impl.util.storage.ImageUtil
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
@@ -46,7 +44,7 @@ object ChapterRevisionStaging {
     /** suffix of a candidate directory that is still being written */
     const val PARTIAL_SUFFIX = ".partial"
 
-    /** suffix of an interrupted page write, written by [ImageResponse.saveImage] */
+    /** suffix of an interrupted page write, see [writePage] */
     private const val TEMP_FILE_SUFFIX = ".tmp"
 
     /**
@@ -110,8 +108,15 @@ object ChapterRevisionStaging {
         content: InputStream,
     ): File {
         directory.mkdirs()
-        val (path, _) = ImageResponse.saveImage(File(directory, pageFileName(index)).path, content, null)
-        return File(path)
+        val name = pageFileName(index)
+        val temporary = File(directory, name + TEMP_FILE_SUFFIX)
+        content.use { input -> temporary.outputStream().use { input.copyTo(it) } }
+
+        // an unknown format still gets a page name, so that validation reports it
+        val extension = (PageImageType.of(temporary) ?: PageImageType.JPEG).extension
+        val page = File(directory, "$name.$extension")
+        Files.move(temporary.toPath(), page.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        return page
     }
 
     /**
@@ -242,7 +247,7 @@ object ChapterRevisionStaging {
             if (page.length() == 0L) {
                 return ChapterRevisionValidation.Invalid("page ${page.name} is empty")
             }
-            if (ImageUtil.findImageType { page.inputStream() } == null) {
+            if (PageImageType.of(page) == null) {
                 return ChapterRevisionValidation.Invalid("page ${page.name} is not a recognized image")
             }
         }

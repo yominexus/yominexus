@@ -18,6 +18,7 @@ import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionPageAlignmentStat
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSignalConfidence
 import suwayomi.tachidesk.manga.model.dataclass.ChapterVisualAnalysisFailure
 import suwayomi.tachidesk.manga.model.dataclass.ChapterVisualAnalysisState
+import yominexus.core.ChapterRevisionStaging
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest

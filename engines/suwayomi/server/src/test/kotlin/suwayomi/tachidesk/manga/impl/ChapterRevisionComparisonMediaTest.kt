@@ -27,6 +27,7 @@ import suwayomi.tachidesk.manga.model.table.ChapterRevisionComparisonTable
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionTable
 import suwayomi.tachidesk.test.ApplicationTest
 import suwayomi.tachidesk.test.clearTables
+import yominexus.core.ChapterRevisionStaging
 import java.awt.image.BufferedImage
 import java.io.File
 import java.io.IOException

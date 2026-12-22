@@ -1,4 +1,5 @@
 /build/
+/core/build/
 /.pi/
 /.mise.local.toml
 /.env

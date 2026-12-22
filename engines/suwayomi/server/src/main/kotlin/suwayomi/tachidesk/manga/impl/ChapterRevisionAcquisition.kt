@@ -14,12 +14,14 @@ import suwayomi.tachidesk.manga.model.dataclass.ChapterVisualAnalysisState
 import suwayomi.tachidesk.server.ApplicationDirs
 import suwayomi.tachidesk.server.serverConfig
 import uy.kohesive.injekt.injectLazy
+import yominexus.core.ChapterIntegrityException
+import yominexus.core.ChapterRevisionStaging
+import yominexus.core.ChapterRevisionValidation
+import yominexus.core.ChapterSource
+import yominexus.core.ChapterSourceException
+import yominexus.core.SourceChapter
+import yominexus.core.download
 import java.io.File
-
-/** Raised when the downloaded pages are not a usable chapter. */
-class ChapterRevisionIntegrityException(
-    message: String,
-) : Exception(message)
 
 /**
  * Acquires one candidate revision at a time: download to local staging, then validate.
@@ -28,7 +30,7 @@ class ChapterRevisionIntegrityException(
  * produces a validated local copy that a later archival phase can commit.
  */
 class ChapterRevisionAcquisitionProcessor(
-    private val sourceAccess: ChapterRevisionSourceAccess,
+    private val source: ChapterSource,
     private val stagingRoot: () -> File,
     private val onAcquired: (ChapterRevisionDataClass) -> Unit = {},
     /**
@@ -54,7 +56,7 @@ class ChapterRevisionAcquisitionProcessor(
                 if (directory.isDirectory) {
                     null
                 } else {
-                    downloadPages(claimed, root)
+                    source.download(claimed.toSourceChapter(), root, claimed.candidateKey)
                 }
 
             ChapterRevision.markDownloadedLocal(claimed.id, relativeDirectory)
@@ -100,48 +102,16 @@ class ChapterRevisionAcquisitionProcessor(
             }
         } catch (e: CancellationException) {
             throw e
-        } catch (e: ChapterRevisionSourceException) {
+        } catch (e: ChapterSourceException) {
             logger.debug(e) { "Chapter revision ${claimed.id} could not be retrieved" }
             ChapterRevision.markDownloadFailed(claimed.id, e.message ?: "source failure")
-        } catch (e: ChapterRevisionIntegrityException) {
+        } catch (e: ChapterIntegrityException) {
             logger.debug(e) { "Chapter revision ${claimed.id} is not a usable chapter" }
             ChapterRevision.markValidationFailed(claimed.id, e.message ?: "integrity failure")
         } catch (e: Exception) {
             logger.warn(e) { "Chapter revision ${claimed.id} failed to download" }
             ChapterRevision.markDownloadFailed(claimed.id, e.message ?: e.javaClass.simpleName)
         }
-    }
-
-    /**
-     * Downloads every page into the partial directory and publishes it with one atomic rename.
-     * Pages that were already downloaded are kept, so an interrupted attempt resumes instead of
-     * restarting, and validation always sees a directory that is complete or absent.
-     */
-    private suspend fun downloadPages(
-        revision: ChapterRevisionDataClass,
-        stagingRoot: File,
-    ): Int {
-        val pages = sourceAccess.getPageList(revision)
-        if (pages.isEmpty()) {
-            throw ChapterRevisionIntegrityException("chapter does not have any pages")
-        }
-
-        val partialDirectory = ChapterRevisionStaging.partialDirectory(stagingRoot, revision.candidateKey)
-        partialDirectory.mkdirs()
-        ChapterRevisionStaging.clearTemporaryPages(partialDirectory)
-
-        pages.forEachIndexed { index, page ->
-            if (ChapterRevisionStaging.findPageFile(partialDirectory, index) != null) {
-                return@forEachIndexed
-            }
-            sourceAccess.openPage(revision, page).use { content ->
-                ChapterRevisionStaging.writePage(partialDirectory, index, content)
-            }
-        }
-
-        ChapterRevisionStaging.publishCandidate(stagingRoot, revision.candidateKey)
-
-        return pages.size
     }
 
     /**
@@ -181,6 +151,17 @@ class ChapterRevisionAcquisitionProcessor(
         }
     }
 }
+
+private fun ChapterRevisionDataClass.toSourceChapter() =
+    SourceChapter(
+        sourceId = sourceId,
+        url = sourceChapterUrl,
+        name = name,
+        scanlator = scanlator,
+        uploadDate = uploadDate,
+        number = chapterNumber,
+        memo = memo,
+    )
 
 /**
  * Sequential acquisition loop over the queued revision backlog.
@@ -256,7 +237,7 @@ object ChapterRevisionAcquisitionExecutor {
     private val loop by lazy {
         ChapterRevisionAcquisitionLoop(
             ChapterRevisionAcquisitionProcessor(
-                sourceAccess = DefaultChapterRevisionSourceAccess,
+                source = SuwayomiChapterSource,
                 stagingRoot = { File(applicationDirs.archiveStagingRoot) },
                 onAcquired = { ChapterRevisionArchiveExecutor.notifyWorkAvailable() },
                 onVisualAnalysisDue = { ChapterRevisionVisualAnalysisExecutor.notifyWorkAvailable() },

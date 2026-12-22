@@ -4,13 +4,14 @@
 
 | Path | Contents |
 | --- | --- |
+| `core` | The archive service code that does not depend on Suwayomi |
 | `engines/suwayomi` | The server, based on Suwayomi-Server |
 | `webui` | The web interface, based on Suwayomi-WebUI |
 | `deployment/docker` | The container image |
 | `deployment/compose` | A small Compose file for local testing |
 | `deployment/stack` | The full Compose stack with object storage and Prowl |
 
-The first three follow their Suwayomi repositories. Read [AGENTS.md](../AGENTS.md) before changing them. It explains how to mark changes and how to merge upstream updates.
+`engines/suwayomi`, `webui` and `deployment/docker` follow their Suwayomi repositories. Read [AGENTS.md](../AGENTS.md) before changing them. It explains how to mark changes and how to merge upstream updates.
 
 ## Build
 
@@ -31,7 +32,7 @@ bash scripts/build.sh --no-daemon --max-workers=2 -Dorg.gradle.jvmargs=-Xmx5120m
 ```sh
 python3 tests/smoke.py
 bash scripts/test-upgrade.sh
-cd engines/suwayomi && ./gradlew ktlintCheck :server:test
+cd engines/suwayomi && ./gradlew ktlintCheck :core:test :server:test
 cd webui && pnpm lint && pnpm tsc
 ```
 

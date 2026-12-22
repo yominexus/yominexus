@@ -108,6 +108,10 @@ dependencies {
     // Settings module
     implementation(projects.server.serverConfig)
 
+    // YN -->
+    implementation(projects.core)
+    // YN <--
+
     // uncomment to test extensions directly
 //    implementation(fileTree("lib/"))
     implementation(kotlin("script-runtime"))

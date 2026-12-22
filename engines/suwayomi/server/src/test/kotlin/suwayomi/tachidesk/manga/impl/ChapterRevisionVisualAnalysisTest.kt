@@ -46,6 +46,7 @@ import suwayomi.tachidesk.manga.model.table.ChapterRevisionTable
 import suwayomi.tachidesk.manga.model.table.toDataClass
 import suwayomi.tachidesk.test.ApplicationTest
 import suwayomi.tachidesk.test.clearTables
+import yominexus.core.ChapterRevisionStaging
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.io.File
