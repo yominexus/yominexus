@@ -1,6 +1,6 @@
 FROM rclone/rclone:1.75.1 AS rclone
 
-FROM eclipse-temurin:25.0.3_9-jdk-noble AS build
+FROM eclipse-temurin:25.0.5.1_2-jdk-noble AS build
 
 ARG TACHIDESK_ABORT_HANDLER_DOWNLOAD_URL
 
@@ -17,7 +17,7 @@ RUN mkdir -p /abort-handler && if [ -n "$TACHIDESK_ABORT_HANDLER_DOWNLOAD_URL" ]
       rm -rf /var/lib/apt/lists/* || exit 1; \
     fi
 
-FROM eclipse-temurin:25.0.3_9-jre-noble
+FROM eclipse-temurin:25.0.5.1_2-jre-noble
 
 ARG TARGETPLATFORM
 ARG TACHIDESK_KCEF=y # y or n, leave empty for auto-detection
@@ -40,7 +40,7 @@ RUN apt-get update && \
 COPY --from=rclone /usr/local/bin/rclone /usr/local/bin/rclone
 RUN rclone version
 
-COPY deployment/docker/scripts/kcef_download.sh /root/kcef_download.sh
+COPY --chmod=755 deployment/docker/scripts/kcef_download.sh /root/kcef_download.sh
 
 # install CEF dependencies
 # fonts are for asian characters: https://unix.stackexchange.com/a/149368
@@ -70,8 +70,8 @@ RUN userdel -r ubuntu && \
       mkdir /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix; \
     fi
 
-COPY deployment/docker/scripts/create_server_conf.sh /home/suwayomi/create_server_conf.sh
-COPY deployment/docker/scripts/startup_script.sh /home/suwayomi/startup_script.sh
+COPY --chmod=755 deployment/docker/scripts/create_server_conf.sh /home/suwayomi/create_server_conf.sh
+COPY --chmod=755 deployment/docker/scripts/startup_script.sh /home/suwayomi/startup_script.sh
 COPY build/YomiNexus.jar /home/suwayomi/startup/tachidesk_latest.jar
 
 RUN chmod 777 -R /home/suwayomi && \
@@ -80,7 +80,9 @@ RUN chmod 777 -R /home/suwayomi && \
 LABEL org.opencontainers.image.title="YomiNexus" \
       org.opencontainers.image.licenses="MPL-2.0"
 
-ENV HOME=/home/suwayomi
+ENV HOME=/home/suwayomi \
+    MALLOC_ARENA_MAX=2 \
+    JDK_JAVA_OPTIONS="-XX:TrimNativeHeapInterval=60000 -XX:G1PeriodicGCInterval=300000 -XX:MaxHeapFreeRatio=30 -XX:MinHeapFreeRatio=10"
 WORKDIR /home/suwayomi
 USER suwayomi
 EXPOSE 4567
