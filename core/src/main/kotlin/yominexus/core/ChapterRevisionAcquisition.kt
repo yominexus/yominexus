@@ -1,4 +1,4 @@
-package suwayomi.tachidesk.manga.impl
+package yominexus.core
 
 /*
  * Copyright (C) Contributors to the Suwayomi project
@@ -9,19 +9,6 @@ package suwayomi.tachidesk.manga.impl
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDataClass
-import suwayomi.tachidesk.server.ApplicationDirs
-import suwayomi.tachidesk.server.serverConfig
-import uy.kohesive.injekt.injectLazy
-import yominexus.core.ChapterIntegrityException
-import yominexus.core.ChapterRevisionStaging
-import yominexus.core.ChapterRevisionValidation
-import yominexus.core.ChapterRevisionWorkerLoop
-import yominexus.core.ChapterSource
-import yominexus.core.ChapterSourceException
-import yominexus.core.ChapterVisualAnalysisState
-import yominexus.core.SourceChapter
-import yominexus.core.download
 import java.io.File
 
 /**
@@ -31,6 +18,7 @@ import java.io.File
  * produces a validated local copy that a later archival phase can commit.
  */
 class ChapterRevisionAcquisitionProcessor(
+    private val store: ChapterRevisionStore,
     private val source: ChapterSource,
     private val stagingRoot: () -> File,
     private val onAcquired: (ChapterRevisionDataClass) -> Unit = {},
@@ -42,6 +30,9 @@ class ChapterRevisionAcquisitionProcessor(
      * until the page comparison that explains the difference has run.
      */
     private val onVisualAnalysisDue: () -> Unit = {},
+    private val cleanupRetrySeconds: () -> Long,
+    /** Called after a removal was deferred, because the worker that retries it may be asleep. */
+    private val onCleanupDeferred: () -> Unit = {},
 ) {
     private val logger = KotlinLogging.logger {}
 
@@ -60,12 +51,12 @@ class ChapterRevisionAcquisitionProcessor(
                     source.download(claimed.toSourceChapter(), root, claimed.candidateKey)
                 }
 
-            ChapterRevision.markDownloadedLocal(claimed.id, relativeDirectory)
-            ChapterRevision.markValidating(claimed.id)
+            store.markDownloadedLocal(claimed.id, relativeDirectory)
+            store.markValidating(claimed.id)
 
             when (val validation = ChapterRevisionStaging.validate(directory, expectedPageCount)) {
                 is ChapterRevisionValidation.Invalid -> {
-                    ChapterRevision.markValidationFailed(claimed.id, validation.reason)
+                    store.markValidationFailed(claimed.id, validation.reason)
                 }
 
                 is ChapterRevisionValidation.Valid -> {
@@ -73,7 +64,7 @@ class ChapterRevisionAcquisitionProcessor(
                     // can never be missing its comparison and the archive worker can never claim a
                     // revision whose duplication check has not run yet.
                     val completion =
-                        ChapterRevision.markCompleteAndClassify(
+                        store.markCompleteAndClassify(
                             claimed.id,
                             validation.pageCount,
                             validation.contentHash,
@@ -81,7 +72,7 @@ class ChapterRevisionAcquisitionProcessor(
                         )
                     if (completion != null) {
                         when (completion.outcome) {
-                            ChapterRevision.ChapterRevisionClassificationOutcome.CONTINUE -> {
+                            ChapterRevisionClassificationOutcome.CONTINUE -> {
                                 // the content is new, or there was nothing to compare against. When the
                                 // whole-chapter digest already proved it differs, the page comparison is
                                 // owed first and only that worker is woken.
@@ -92,7 +83,7 @@ class ChapterRevisionAcquisitionProcessor(
                                 }
                             }
 
-                            ChapterRevision.ChapterRevisionClassificationOutcome.UNCHANGED -> {
+                            ChapterRevisionClassificationOutcome.UNCHANGED -> {
                                 // byte-identical to what is already the active revision: it is terminal
                                 // and must never be archived, so only its local copy is removed
                                 discardUnchangedCandidate(completion.revision)
@@ -105,13 +96,13 @@ class ChapterRevisionAcquisitionProcessor(
             throw e
         } catch (e: ChapterSourceException) {
             logger.debug(e) { "Chapter revision ${claimed.id} could not be retrieved" }
-            ChapterRevision.markDownloadFailed(claimed.id, e.message ?: "source failure")
+            store.markDownloadFailed(claimed.id, e.message ?: "source failure")
         } catch (e: ChapterIntegrityException) {
             logger.debug(e) { "Chapter revision ${claimed.id} is not a usable chapter" }
-            ChapterRevision.markValidationFailed(claimed.id, e.message ?: "integrity failure")
+            store.markValidationFailed(claimed.id, e.message ?: "integrity failure")
         } catch (e: Exception) {
             logger.warn(e) { "Chapter revision ${claimed.id} failed to download" }
-            ChapterRevision.markDownloadFailed(claimed.id, e.message ?: e.javaClass.simpleName)
+            store.markDownloadFailed(claimed.id, e.message ?: e.javaClass.simpleName)
         }
     }
 
@@ -129,7 +120,7 @@ class ChapterRevisionAcquisitionProcessor(
         val discarded =
             try {
                 ChapterRevisionStaging.deleteCandidate(root, revision.candidateKey)
-                ChapterRevision.markUnchangedStagingCleaned(revision.id)
+                store.markUnchangedStagingCleaned(revision.id)
             } catch (e: CancellationException) {
                 // a shutdown is not a failed removal, so it must not be recorded as one
                 throw e
@@ -141,14 +132,14 @@ class ChapterRevisionAcquisitionProcessor(
             }
 
         if (!discarded) {
-            ChapterRevision.deferUnchangedStagingCleanup(
+            store.deferUnchangedStagingCleanup(
                 revision.id,
-                serverConfig.chapterRevisionSweepRetrySeconds.value.toLong(),
+                cleanupRetrySeconds(),
             )
             // The sweep worker owns the removal backlog, and it may be sleeping until the next monthly
             // run. The retry is persisted, so waking it now is what makes the retry observable instead
             // of waiting for a wake that a long idle period would postpone indefinitely.
-            ChapterRevisionSweepExecutor.notifyWorkAvailable()
+            onCleanupDeferred()
         }
     }
 }
@@ -171,6 +162,7 @@ private fun ChapterRevisionDataClass.toSourceChapter() =
  * design relies on. Kept as a class so tests can drive it with a fake source.
  */
 class ChapterRevisionAcquisitionLoop(
+    private val store: ChapterRevisionStore,
     private val processor: ChapterRevisionAcquisitionProcessor,
     /**
      * Removes the staged pages of revisions whose classification proved them to be unchanged.
@@ -178,7 +170,7 @@ class ChapterRevisionAcquisitionLoop(
      * It runs when the queue is empty, so it can never delay an acquisition, and it is the
      * restart-safe half of that cleanup: a revision is only unmarked once its files are really gone.
      */
-    private val cleanupStaging: () -> Unit = { sweepCleanupUnchangedStaging() },
+    private val cleanupStaging: () -> Unit,
 ) {
     private val logger = KotlinLogging.logger {}
 
@@ -186,7 +178,7 @@ class ChapterRevisionAcquisitionLoop(
         ChapterRevisionWorkerLoop(
             workerName = "chapter revision acquisition",
             beforeFirstDrain = {
-                ChapterRevision.recoverInterrupted()
+                store.recoverInterrupted()
                 // a shutdown can leave an unchanged revision whose staged pages were never removed
                 cleanupStaging()
             },
@@ -205,8 +197,8 @@ class ChapterRevisionAcquisitionLoop(
     fun notifyWorkAvailable() = worker.notifyWorkAvailable()
 
     /** Claims and processes one queued revision; returns false when the queue is empty. */
-    internal suspend fun drainOnce(): Boolean {
-        val claimed = ChapterRevision.claimNextQueued()
+    suspend fun drainOnce(): Boolean {
+        val claimed = store.claimNextQueued()
         if (claimed == null) {
             // the queue is empty, which is the only moment where discarding staged pages cannot delay
             // an acquisition
@@ -224,63 +216,5 @@ class ChapterRevisionAcquisitionLoop(
             logger.error(e) { "Failed to acquire chapter revision ${claimed.id}" }
         }
         return true
-    }
-}
-
-/**
- * Single, global chapter revision acquisition worker.
- *
- * The queue is independent of the legacy download manager and of `autoDownloadNewChapters`.
- */
-object ChapterRevisionAcquisitionExecutor {
-    private val applicationDirs: ApplicationDirs by injectLazy()
-
-    private val loop by lazy {
-        ChapterRevisionAcquisitionLoop(
-            ChapterRevisionAcquisitionProcessor(
-                source = SuwayomiChapterSource,
-                stagingRoot = { File(applicationDirs.archiveStagingRoot) },
-                onAcquired = { ChapterRevisionArchiveExecutor.notifyWorkAvailable() },
-                onVisualAnalysisDue = { ChapterRevisionVisualAnalysisExecutor.notifyWorkAvailable() },
-            ),
-            cleanupStaging = { sweepCleanupUnchangedStaging(stagingRoot = File(applicationDirs.archiveStagingRoot)) },
-        )
-    }
-
-    fun start() = loop.start()
-
-    fun stop() = loop.stop()
-
-    fun notifyWorkAvailable() = loop.notifyWorkAvailable()
-
-    /** Approves candidates, then wakes the worker only once the transition has been committed. */
-    fun approve(ids: List<Int>): List<ChapterRevisionDataClass> {
-        val approved = ChapterRevision.approve(ids)
-        if (approved.isNotEmpty()) {
-            notifyWorkAvailable()
-        }
-        return approved
-    }
-
-    /**
-     * Re-queues failed candidates, preserving their attempt count.
-     *
-     * The staged content of the failed attempt is discarded so the next attempt downloads the pages
-     * again instead of re-validating content that already failed.
-     */
-    fun retry(ids: List<Int>): List<ChapterRevisionDataClass> {
-        val stagingRoot = File(applicationDirs.archiveStagingRoot)
-        val retried =
-            ChapterRevision.retry(ids) { revisions ->
-                // Delete while the failed rows are locked and before QUEUED becomes visible. Otherwise
-                // the worker could claim a retried row while its staging directory is being removed.
-                revisions.forEach { ChapterRevisionStaging.deleteCandidate(stagingRoot, it.candidateKey) }
-            }
-        if (retried.isEmpty()) {
-            return emptyList()
-        }
-
-        notifyWorkAvailable()
-        return retried
     }
 }

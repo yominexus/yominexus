@@ -23,12 +23,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import suwayomi.tachidesk.graphql.queries.ChapterRevisionQuery
 import suwayomi.tachidesk.manga.impl.ChapterRevision
-import suwayomi.tachidesk.manga.model.dataclass.ChapterAcquisitionState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterArchiveState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterPublicationState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRetentionState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDisposition
 import suwayomi.tachidesk.manga.model.dataclass.MangaAcquisitionPolicy
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionTable
 import suwayomi.tachidesk.manga.model.table.ChapterTable
@@ -40,6 +35,11 @@ import suwayomi.tachidesk.test.ApplicationTest
 import suwayomi.tachidesk.test.clearTables
 import suwayomi.tachidesk.test.createChapters
 import suwayomi.tachidesk.test.createLibraryManga
+import yominexus.core.ChapterAcquisitionState
+import yominexus.core.ChapterArchiveState
+import yominexus.core.ChapterPublicationState
+import yominexus.core.ChapterRetentionState
+import yominexus.core.ChapterRevisionDisposition
 
 // The per-identity revision history is cursor paginated with a stable (DISCOVERED_AT DESC, ID DESC)
 // default order instead of returning one unbounded list.

@@ -20,9 +20,6 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
-import suwayomi.tachidesk.manga.model.dataclass.ChapterAcquisitionState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterArchiveState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDataClass
 import suwayomi.tachidesk.manga.model.dataclass.MangaAcquisitionPolicy
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionTable
 import suwayomi.tachidesk.manga.model.table.ChapterTable
@@ -34,12 +31,21 @@ import suwayomi.tachidesk.test.createChapters
 import suwayomi.tachidesk.test.createLibraryManga
 import yominexus.core.ArchiveRemoteCommandResult
 import yominexus.core.ArchiveRemoteCommandRunner
+import yominexus.core.ChapterAcquisitionState
+import yominexus.core.ChapterArchiveState
+import yominexus.core.ChapterRevisionAcquisitionProcessor
 import yominexus.core.ChapterRevisionArchiveArtifacts
+import yominexus.core.ChapterRevisionArchiveProcessor
+import yominexus.core.ChapterRevisionArchiveVerificationLoop
+import yominexus.core.ChapterRevisionArchiveVerificationProcessor
+import yominexus.core.ChapterRevisionDataClass
 import yominexus.core.ChapterRevisionStaging
 import yominexus.core.ChapterSource
 import yominexus.core.ProcessArchiveRemoteCommandRunner
 import yominexus.core.RcloneArchiveCommitVerifier
 import yominexus.core.SourcePage
+import yominexus.core.deleteLocalRevisionArtifacts
+import yominexus.core.verificationLeaseSeconds
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -125,11 +131,13 @@ class ChapterRevisionArchiveVerificationTest : ApplicationTest() {
     ): ChapterRevisionArchiveVerificationProcessor =
         if (deleteLocalArtifacts == null) {
             ChapterRevisionArchiveVerificationProcessor(
+                store = ChapterRevision,
                 stagingRoot = { stagingRoot },
                 verifier = { verifier(runner) },
             )
         } else {
             ChapterRevisionArchiveVerificationProcessor(
+                store = ChapterRevision,
                 stagingRoot = { stagingRoot },
                 verifier = { verifier(runner) },
                 deleteLocalArtifacts = deleteLocalArtifacts,
@@ -162,6 +170,8 @@ class ChapterRevisionArchiveVerificationTest : ApplicationTest() {
 
         runBlocking {
             ChapterRevisionAcquisitionProcessor(
+                store = ChapterRevision,
+                cleanupRetrySeconds = { 60L },
                 source = sourceOf(listOf(pngBytes(1), pngBytes(2))),
                 stagingRoot = { stagingRoot },
             ).process(ChapterRevision.claimNextQueued(now = 50)!!)
@@ -173,6 +183,7 @@ class ChapterRevisionArchiveVerificationTest : ApplicationTest() {
 
         runBlocking {
             ChapterRevisionArchiveProcessor(
+                store = ChapterRevision,
                 stagingRoot = { stagingRoot },
                 archiveRoot = { archiveRoot },
             ).process(ChapterRevision.claimNextArchiveCommit(now = 100)!!)
@@ -411,6 +422,7 @@ class ChapterRevisionArchiveVerificationTest : ApplicationTest() {
         val runner = RecordingRunner { ArchiveRemoteCommandResult(exitCode = 0, standardOutput = remoteListing(revision)) }
         val loop =
             ChapterRevisionArchiveVerificationLoop(
+                store = ChapterRevision,
                 processor = verificationProcessor(runner),
                 enabled = { false },
                 retryIntervalSeconds = { 300 },
@@ -431,6 +443,7 @@ class ChapterRevisionArchiveVerificationTest : ApplicationTest() {
         val runner = RecordingRunner { ArchiveRemoteCommandResult(exitCode = 3, standardError = "not found") }
         val loop =
             ChapterRevisionArchiveVerificationLoop(
+                store = ChapterRevision,
                 processor = verificationProcessor(runner),
                 enabled = { true },
                 retryIntervalSeconds = { 300 },
@@ -575,6 +588,7 @@ class ChapterRevisionArchiveVerificationTest : ApplicationTest() {
         // the commit rebuilds from the still-downloaded pages and is verified again afterwards
         runBlocking {
             ChapterRevisionArchiveProcessor(
+                store = ChapterRevision,
                 stagingRoot = { stagingRoot },
                 archiveRoot = { archiveRoot },
             ).process(ChapterRevision.claimNextArchiveCommit(now = 500)!!)
@@ -812,6 +826,7 @@ class ChapterRevisionArchiveVerificationTest : ApplicationTest() {
             }
         val processor =
             ChapterRevisionArchiveVerificationProcessor(
+                store = ChapterRevision,
                 stagingRoot = { stagingRoot },
                 verifier = { RcloneArchiveCommitVerifier(secretExecutable, secretRemote, 5.seconds, runner) },
             )
@@ -914,6 +929,7 @@ class ChapterRevisionArchiveVerificationTest : ApplicationTest() {
 
         val loop =
             ChapterRevisionArchiveVerificationLoop(
+                store = ChapterRevision,
                 processor = verificationProcessor(runner),
                 enabled = { true },
                 retryIntervalSeconds = { 30 },

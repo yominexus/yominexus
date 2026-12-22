@@ -19,9 +19,6 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
-import suwayomi.tachidesk.manga.model.dataclass.ChapterAcquisitionState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterArchiveState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDataClass
 import suwayomi.tachidesk.manga.model.dataclass.MangaAcquisitionPolicy
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionTable
 import suwayomi.tachidesk.manga.model.table.ChapterTable
@@ -31,10 +28,16 @@ import suwayomi.tachidesk.test.ApplicationTest
 import suwayomi.tachidesk.test.clearTables
 import suwayomi.tachidesk.test.createChapters
 import suwayomi.tachidesk.test.createLibraryManga
+import yominexus.core.ChapterAcquisitionState
+import yominexus.core.ChapterArchiveState
+import yominexus.core.ChapterRevisionAcquisitionProcessor
 import yominexus.core.ChapterRevisionArchiveArtifacts
+import yominexus.core.ChapterRevisionArchiveLoop
 import yominexus.core.ChapterRevisionArchiveManifest
 import yominexus.core.ChapterRevisionArchiveManifestCodec
+import yominexus.core.ChapterRevisionArchiveProcessor
 import yominexus.core.ChapterRevisionCbz
+import yominexus.core.ChapterRevisionDataClass
 import yominexus.core.ChapterRevisionStaging
 import yominexus.core.ChapterSource
 import yominexus.core.SourcePage
@@ -55,12 +58,16 @@ class ChapterRevisionArchiveTest : ApplicationTest() {
 
     private fun archiveProcessor(onVerificationDue: () -> Unit = {}) =
         ChapterRevisionArchiveProcessor(
+            store = ChapterRevision,
             stagingRoot = { stagingRoot },
             archiveRoot = { archiveRoot },
             onVerificationDue = onVerificationDue,
         )
 
-    private fun archiveLoop(onVerificationDue: () -> Unit = {}) = ChapterRevisionArchiveLoop(archiveProcessor(onVerificationDue))
+    private fun archiveLoop(
+        onVerificationDue: () -> Unit = {
+        },
+    ) = ChapterRevisionArchiveLoop(store = ChapterRevision, processor = archiveProcessor(onVerificationDue))
 
     /** Creates and fully acquires one revision with two staged pages. */
     private fun acquiredCandidate(
@@ -93,6 +100,8 @@ class ChapterRevisionArchiveTest : ApplicationTest() {
         assertEquals(candidate.id, claimed.id)
         runBlocking {
             ChapterRevisionAcquisitionProcessor(
+                store = ChapterRevision,
+                cleanupRetrySeconds = { 60L },
                 source = sourceOf(pages),
                 stagingRoot = { stagingRoot },
             ).process(claimed)

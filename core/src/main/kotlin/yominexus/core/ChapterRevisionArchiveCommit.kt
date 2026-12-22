@@ -1,4 +1,4 @@
-package suwayomi.tachidesk.manga.impl
+package yominexus.core
 
 /*
  * Copyright (C) Contributors to the Suwayomi project
@@ -9,20 +9,6 @@ package suwayomi.tachidesk.manga.impl
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDataClass
-import suwayomi.tachidesk.server.ApplicationDirs
-import uy.kohesive.injekt.injectLazy
-import yominexus.core.ChapterRevisionArchiveArtifacts
-import yominexus.core.ChapterRevisionArchiveConflictException
-import yominexus.core.ChapterRevisionArchiveManifest
-import yominexus.core.ChapterRevisionArchiveManifestCanonicalIdentity
-import yominexus.core.ChapterRevisionArchiveManifestCodec
-import yominexus.core.ChapterRevisionArtifactDigest
-import yominexus.core.ChapterRevisionCbz
-import yominexus.core.ChapterRevisionPageFingerprint
-import yominexus.core.ChapterRevisionStaging
-import yominexus.core.ChapterRevisionValidation
-import yominexus.core.ChapterRevisionWorkerLoop
 import java.io.File
 import java.time.Instant
 
@@ -34,12 +20,13 @@ import java.time.Instant
  * pages are never modified: this step only reads them, so a failed or unverified archive commit can
  * be retried without downloading the chapter again.
  *
- * Publication stops at [suwayomi.tachidesk.manga.model.dataclass.ChapterArchiveState.REMOTE_PENDING].
+ * Publication stops at [ChapterArchiveState.REMOTE_PENDING].
  * A successful write through an object-storage mount is not proof of remote durability, so
  * [REMOTE_CONFIRMED] is only reached by the separate, explicitly configured remote verifier: this
  * step never waits on an upload.
  */
 class ChapterRevisionArchiveProcessor(
+    private val store: ChapterRevisionStore,
     private val stagingRoot: () -> File,
     private val archiveRoot: () -> File,
     private val onVerificationDue: () -> Unit = {},
@@ -100,7 +87,7 @@ class ChapterRevisionArchiveProcessor(
             )
 
             val published =
-                ChapterRevision.markRemotePending(
+                store.markRemotePending(
                     id = claimed.id,
                     cbzPath = relativeCbzPath,
                     manifestPath = relativeManifestPath,
@@ -119,7 +106,7 @@ class ChapterRevisionArchiveProcessor(
             throw e
         } catch (e: Exception) {
             logger.warn(e) { "Failed to archive chapter revision ${claimed.id}" }
-            ChapterRevision.markArchiveCommitFailed(claimed.id, e.message ?: e.javaClass.simpleName)
+            store.markArchiveCommitFailed(claimed.id, e.message ?: e.javaClass.simpleName)
         }
     }
 
@@ -259,7 +246,7 @@ class ChapterRevisionArchiveProcessor(
         chapterNumber = claimed.chapterNumber,
         chapterTitle = claimed.name,
         scanlator = claimed.scanlator,
-        memo = ChapterRevision.canonicalMemoObject(claimed.memo),
+        memo = canonicalMemoObject(claimed.memo),
         discoveryReason = claimed.discoveryReason,
         signalConfidence = claimed.signalConfidence,
         changedMetadataFields = claimed.changedMetadataFields,
@@ -269,10 +256,10 @@ class ChapterRevisionArchiveProcessor(
         comparedAt = claimed.comparedAt,
         // the page-by-page audit is read back from the durable comparison, so the manifest describes
         // exactly the analysis the archive gate was opened by
-        visualComparison = ChapterRevisionArchiveVisuals.auditOf(claimed.id),
+        visualComparison = store.visualComparisonOf(claimed.id),
         // recorded even when no comparison exists, so a failed or unnecessary analysis stays legible
         visualAnalysis =
-            ChapterRevisionArchiveVisuals.analysisOf(
+            visualAnalysisOf(
                 state = claimed.visualAnalysisState,
                 attempts = claimed.visualAnalysisAttempts,
                 completedAt = claimed.visualAnalysisCompletedAt,
@@ -308,6 +295,7 @@ class ChapterRevisionArchiveProcessor(
  * claimed, and a failed archive commit never changes how the chapter was acquired.
  */
 class ChapterRevisionArchiveLoop(
+    private val store: ChapterRevisionStore,
     private val processor: ChapterRevisionArchiveProcessor,
 ) {
     private val logger = KotlinLogging.logger {}
@@ -315,7 +303,7 @@ class ChapterRevisionArchiveLoop(
     private val worker =
         ChapterRevisionWorkerLoop(
             workerName = "chapter revision archive",
-            beforeFirstDrain = { ChapterRevision.recoverInterruptedArchives() },
+            beforeFirstDrain = { store.recoverInterruptedArchives() },
             drainOnce = { drainOnce() },
         )
 
@@ -326,8 +314,8 @@ class ChapterRevisionArchiveLoop(
     fun notifyWorkAvailable() = worker.notifyWorkAvailable()
 
     /** Claims and archives one revision; returns false when there is nothing to commit. */
-    internal suspend fun drainOnce(): Boolean {
-        val claimed = ChapterRevision.claimNextArchiveCommit() ?: return false
+    suspend fun drainOnce(): Boolean {
+        val claimed = store.claimNextArchiveCommit() ?: return false
         try {
             processor.process(claimed)
         } catch (e: CancellationException) {
@@ -342,53 +330,23 @@ class ChapterRevisionArchiveLoop(
 }
 
 /**
- * Single, global chapter revision archive worker.
+ * The terminal state of the visual analysis of one revision, whatever it turned out to be.
  *
- * It never confirms remote durability itself: revisions that reached REMOTE_PENDING are handed to
- * [ChapterRevisionArchiveVerificationExecutor]. The downloaded pages and the locally built artifacts
- * of a pending revision are retained until that separate worker confirms durability.
+ * Recorded even when no comparison exists, because "the archive holds no comparison of this
+ * revision" is itself the audit: a reader has to be able to tell a revision that owed nothing
+ * apart from one whose comparison failed, and a failed one apart from a limited one. The failure is
+ * a category rather than a message, so nothing local - a path, a URL, a source error - can end up
+ * inside a portable manifest.
  */
-object ChapterRevisionArchiveExecutor {
-    private val applicationDirs: ApplicationDirs by injectLazy()
-
-    private val loop by lazy {
-        ChapterRevisionArchiveLoop(
-            ChapterRevisionArchiveProcessor(
-                stagingRoot = { File(applicationDirs.archiveStagingRoot) },
-                archiveRoot = { File(applicationDirs.archiveRoot) },
-                onVerificationDue = { ChapterRevisionArchiveVerificationExecutor.notifyWorkAvailable() },
-            ),
-        )
-    }
-
-    fun start() = loop.start()
-
-    fun stop() = loop.stop()
-
-    fun notifyWorkAvailable() = loop.notifyWorkAvailable()
-
-    /**
-     * Requeues revisions whose archive commit failed.
-     *
-     * Both the archived copies and the locally built artifacts of the failed attempt are removed
-     * while the rows are locked and before `NOT_COMMITTED` becomes visible, so the worker can never
-     * publish into a directory that is being removed. The downloaded pages are deliberately
-     * preserved so a retry does not have to download the chapter again.
-     */
-    fun retry(ids: List<Int>): List<ChapterRevisionDataClass> {
-        val stagingRoot = File(applicationDirs.archiveStagingRoot)
-        val archiveRoot = File(applicationDirs.archiveRoot)
-        val retried =
-            ChapterRevision.retryArchive(ids) { revisions ->
-                revisions.forEach { revision ->
-                    ChapterRevisionArchiveArtifacts.deleteArtifacts(stagingRoot, archiveRoot, revision.candidateKey)
-                }
-            }
-        if (retried.isEmpty()) {
-            return emptyList()
-        }
-
-        notifyWorkAvailable()
-        return retried
-    }
-}
+fun visualAnalysisOf(
+    state: ChapterVisualAnalysisState,
+    attempts: Int,
+    completedAt: Long?,
+    failure: ChapterVisualAnalysisFailure?,
+): ChapterRevisionArchiveManifestVisualAnalysis =
+    ChapterRevisionArchiveManifestVisualAnalysis(
+        state = state,
+        attempts = attempts,
+        completedAt = completedAt,
+        failureCategory = failure?.name,
+    )

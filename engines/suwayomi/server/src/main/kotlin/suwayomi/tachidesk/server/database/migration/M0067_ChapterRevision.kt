@@ -13,14 +13,14 @@ import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.dao.id.IntIdTable
 import suwayomi.tachidesk.manga.impl.util.lang.EMPTY
-import suwayomi.tachidesk.manga.model.dataclass.ChapterAcquisitionState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterArchiveState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterPublicationState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDisposition
 import suwayomi.tachidesk.manga.model.table.ChapterTable
 import suwayomi.tachidesk.manga.model.table.MangaTable
 import suwayomi.tachidesk.manga.model.table.columns.jsonObjectText
 import suwayomi.tachidesk.manga.model.table.columns.truncatingVarchar
+import yominexus.core.ChapterAcquisitionState
+import yominexus.core.ChapterArchiveState
+import yominexus.core.ChapterPublicationState
+import yominexus.core.ChapterRevisionDisposition
 
 // The candidate revision table is populated lazily by reconciliation; existing chapters are not
 // backfilled here. This migration only creates the durable table and must not be edited once

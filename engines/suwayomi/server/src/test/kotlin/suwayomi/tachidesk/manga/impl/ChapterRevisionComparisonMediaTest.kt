@@ -18,14 +18,14 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
-import suwayomi.tachidesk.manga.model.dataclass.ChapterAcquisitionState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterArchiveState
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionComparisonPageTable
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionComparisonTable
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionTable
 import suwayomi.tachidesk.test.ApplicationTest
 import suwayomi.tachidesk.test.clearTables
+import yominexus.core.ChapterAcquisitionState
 import yominexus.core.ChapterArchivePageStream
+import yominexus.core.ChapterArchiveState
 import yominexus.core.ChapterRevisionArchiveArtifacts
 import yominexus.core.ChapterRevisionComparisonState
 import yominexus.core.ChapterRevisionLibrary

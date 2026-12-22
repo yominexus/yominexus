@@ -25,9 +25,6 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import suwayomi.tachidesk.manga.impl.util.lang.EMPTY
 import suwayomi.tachidesk.manga.impl.util.source.StubSource
-import suwayomi.tachidesk.manga.model.dataclass.ChapterAcquisitionState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterArchiveState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDataClass
 import suwayomi.tachidesk.manga.model.dataclass.MangaAcquisitionPolicy
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionTable
 import suwayomi.tachidesk.manga.model.table.ChapterTable
@@ -41,13 +38,19 @@ import suwayomi.tachidesk.test.ApplicationTest
 import suwayomi.tachidesk.test.clearTables
 import suwayomi.tachidesk.test.createChapters
 import suwayomi.tachidesk.test.createLibraryManga
+import yominexus.core.ChapterAcquisitionState
+import yominexus.core.ChapterArchiveState
+import yominexus.core.ChapterRevisionAcquisitionProcessor
 import yominexus.core.ChapterRevisionArchiveArtifacts
 import yominexus.core.ChapterRevisionArchiveManifestCodec
+import yominexus.core.ChapterRevisionArchiveProcessor
+import yominexus.core.ChapterRevisionDataClass
 import yominexus.core.ChapterRevisionDiscoveryReason
 import yominexus.core.ChapterRevisionMetadataField
 import yominexus.core.ChapterRevisionSignalConfidence
 import yominexus.core.ChapterSource
 import yominexus.core.SourcePage
+import yominexus.core.canonicalMemoObject
 import java.io.File
 import java.util.UUID
 
@@ -224,6 +227,8 @@ class ChapterRevisionMetadataDiscoveryTest : ApplicationTest() {
         assertEquals(candidate.id, claimed.id)
         runBlocking {
             ChapterRevisionAcquisitionProcessor(
+                store = ChapterRevision,
+                cleanupRetrySeconds = { 60L },
                 source = sourceOf(pages),
                 stagingRoot = { stagingRoot },
             ).process(claimed)
@@ -242,6 +247,7 @@ class ChapterRevisionMetadataDiscoveryTest : ApplicationTest() {
         assertEquals(candidate.id, toArchive.id)
         runBlocking {
             ChapterRevisionArchiveProcessor(
+                store = ChapterRevision,
                 stagingRoot = { stagingRoot },
                 archiveRoot = { archiveRoot },
             ).process(toArchive)
@@ -267,10 +273,10 @@ class ChapterRevisionMetadataDiscoveryTest : ApplicationTest() {
 
         // the archived memo is canonical, so an equivalent nested object with reordered keys
         // canonicalizes to the very same bytes and therefore the same manifest hash
-        assertEquals(ChapterRevision.canonicalMemoObject(nested(true)).toString(), manifest.memo.toString())
-        assertEquals(ChapterRevision.canonicalMemoObject(nested(false)).toString(), manifest.memo.toString())
+        assertEquals(canonicalMemoObject(nested(true)).toString(), manifest.memo.toString())
+        assertEquals(canonicalMemoObject(nested(false)).toString(), manifest.memo.toString())
         assertEquals(
-            ChapterRevisionArchiveManifestCodec.encode(manifest.copy(memo = ChapterRevision.canonicalMemoObject(nested(true)))).toList(),
+            ChapterRevisionArchiveManifestCodec.encode(manifest.copy(memo = canonicalMemoObject(nested(true)))).toList(),
             bytes.toList(),
         )
     }

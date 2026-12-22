@@ -11,7 +11,7 @@ import de.neonew.exposed.migrations.helpers.SQLMigration
 import suwayomi.tachidesk.manga.model.dataclass.ChapterIntegrityAuditItemState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterIntegrityAuditKind
 import suwayomi.tachidesk.manga.model.dataclass.ChapterIntegrityAuditSessionState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionIntegrityState
+import yominexus.core.ChapterRevisionIntegrityState
 
 // Adds the archive integrity audit and the rollback record.
 //

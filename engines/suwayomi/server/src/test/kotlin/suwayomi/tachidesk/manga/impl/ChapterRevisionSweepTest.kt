@@ -25,9 +25,6 @@ import org.junit.jupiter.api.TestInstance
 import suwayomi.tachidesk.graphql.directives.RequireArchiveOwner
 import suwayomi.tachidesk.graphql.mutations.ChapterRevisionSweepMutation
 import suwayomi.tachidesk.graphql.queries.ChapterRevisionSweepQuery
-import suwayomi.tachidesk.manga.model.dataclass.ChapterAcquisitionState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterArchiveState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDisposition
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepItemDataClass
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepItemState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepKind
@@ -45,7 +42,11 @@ import suwayomi.tachidesk.test.ApplicationTest
 import suwayomi.tachidesk.test.clearTables
 import suwayomi.tachidesk.test.createChapters
 import suwayomi.tachidesk.test.createLibraryManga
+import yominexus.core.ChapterAcquisitionState
+import yominexus.core.ChapterArchiveState
+import yominexus.core.ChapterRevisionClassificationOutcome
 import yominexus.core.ChapterRevisionComparisonState
+import yominexus.core.ChapterRevisionDisposition
 import yominexus.core.ChapterRevisionStaging
 import yominexus.core.ChapterVisualAnalysisState
 import java.io.File
@@ -772,7 +773,7 @@ class ChapterRevisionSweepTest : ApplicationTest() {
 
         val completion = ChapterRevision.markCompleteAndClassify(candidate.id, 2, contentHash, "candidates/${candidate.id}", now = BASE_NOW)
         assertNotNull(completion)
-        assertEquals(ChapterRevision.ChapterRevisionClassificationOutcome.UNCHANGED, completion!!.outcome)
+        assertEquals(ChapterRevisionClassificationOutcome.UNCHANGED, completion!!.outcome)
         assertEquals(ChapterRevisionComparisonState.EXACT_MATCH, completion.revision.comparisonState)
         assertEquals(ChapterRevisionDisposition.UNCHANGED, completion.revision.disposition)
         assertEquals(ChapterAcquisitionState.COMPLETE, completion.revision.acquisitionState)
@@ -828,7 +829,7 @@ class ChapterRevisionSweepTest : ApplicationTest() {
                 now = BASE_NOW,
             )
         assertNotNull(completion)
-        assertEquals(ChapterRevision.ChapterRevisionClassificationOutcome.CONTINUE, completion!!.outcome)
+        assertEquals(ChapterRevisionClassificationOutcome.CONTINUE, completion!!.outcome)
         assertEquals(ChapterRevisionComparisonState.CONTENT_CHANGED, completion.revision.comparisonState)
         assertEquals(ChapterRevisionDisposition.CANDIDATE, completion.revision.disposition)
 
@@ -853,7 +854,7 @@ class ChapterRevisionSweepTest : ApplicationTest() {
         assertNotNull(completion)
         assertEquals(ChapterRevisionComparisonState.NO_BASELINE, completion!!.revision.comparisonState)
         assertNull(completion.revision.comparisonBaselineRevisionId)
-        assertEquals(ChapterRevision.ChapterRevisionClassificationOutcome.CONTINUE, completion.outcome)
+        assertEquals(ChapterRevisionClassificationOutcome.CONTINUE, completion.outcome)
         // there was nothing to compare against, so no page-by-page comparison is owed
         assertEquals(ChapterVisualAnalysisState.NOT_REQUIRED, completion.revision.visualAnalysisState)
         assertEquals(candidate, ChapterRevision.claimNextArchiveCommit(now = BASE_NOW)?.id)

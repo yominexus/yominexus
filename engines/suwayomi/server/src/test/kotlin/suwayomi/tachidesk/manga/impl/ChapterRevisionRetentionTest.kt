@@ -22,11 +22,6 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import suwayomi.tachidesk.manga.model.dataclass.ChapterArchiveState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterPublicationState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRetentionState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDisposition
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionTable
 import suwayomi.tachidesk.manga.model.table.ChapterTable
 import suwayomi.tachidesk.manga.model.table.MangaTable
@@ -38,8 +33,15 @@ import yominexus.core.ArchiveAbsenceVerification
 import yominexus.core.ArchiveDeletionVerifier
 import yominexus.core.ArchiveRemoteCommandResult
 import yominexus.core.ArchiveRemoteCommandRunner
+import yominexus.core.ChapterArchiveState
+import yominexus.core.ChapterPublicationState
+import yominexus.core.ChapterRetentionState
 import yominexus.core.ChapterRevisionArchiveArtifact
 import yominexus.core.ChapterRevisionArchiveArtifacts
+import yominexus.core.ChapterRevisionDataClass
+import yominexus.core.ChapterRevisionDisposition
+import yominexus.core.ChapterRevisionRetentionLoop
+import yominexus.core.ChapterRevisionRetentionProcessor
 import yominexus.core.RcloneArchiveCommitVerifier
 import java.io.File
 import java.util.UUID
@@ -503,6 +505,7 @@ class ChapterRevisionRetentionTest : ApplicationTest() {
 
             val processor =
                 ChapterRevisionRetentionProcessor(
+                    store = ChapterRevision,
                     archiveRoot = { archiveRoot },
                     verifier = { ArchiveDeletionVerifier.NOT_CONFIGURED },
                     retryIntervalSeconds = { 300 },
@@ -527,6 +530,7 @@ class ChapterRevisionRetentionTest : ApplicationTest() {
 
             val processor =
                 ChapterRevisionRetentionProcessor(
+                    store = ChapterRevision,
                     archiveRoot = { archiveRoot },
                     verifier = { ArchiveDeletionVerifier.NOT_CONFIGURED },
                     retryIntervalSeconds = { 300 },
@@ -556,6 +560,7 @@ class ChapterRevisionRetentionTest : ApplicationTest() {
 
     private fun processorWith(verifier: ArchiveDeletionVerifier): ChapterRevisionRetentionProcessor =
         ChapterRevisionRetentionProcessor(
+            store = ChapterRevision,
             archiveRoot = { archiveRoot },
             verifier = { verifier },
             retryIntervalSeconds = { 300 },
@@ -646,6 +651,7 @@ class ChapterRevisionRetentionTest : ApplicationTest() {
         val seeded = seedIdentity(historicalCount = 0, retentionPolicy = 0)
         val processor =
             ChapterRevisionRetentionProcessor(
+                store = ChapterRevision,
                 archiveRoot = { archiveRoot },
                 verifier = { ArchiveDeletionVerifier.NOT_CONFIGURED },
                 retryIntervalSeconds = { 300 },
@@ -707,8 +713,10 @@ class ChapterRevisionRetentionTest : ApplicationTest() {
 
         val loop =
             ChapterRevisionRetentionLoop(
+                store = ChapterRevision,
                 processor =
                     ChapterRevisionRetentionProcessor(
+                        store = ChapterRevision,
                         archiveRoot = { archiveRoot },
                         verifier = { ArchiveDeletionVerifier.NOT_CONFIGURED },
                         retryIntervalSeconds = { 300 },
@@ -752,8 +760,10 @@ class ChapterRevisionRetentionTest : ApplicationTest() {
         var remoteConfigured = false
         val loop =
             ChapterRevisionRetentionLoop(
+                store = ChapterRevision,
                 processor =
                     ChapterRevisionRetentionProcessor(
+                        store = ChapterRevision,
                         archiveRoot = { archiveRoot },
                         verifier = {
                             if (remoteConfigured) {
@@ -796,8 +806,10 @@ class ChapterRevisionRetentionTest : ApplicationTest() {
 
         val loop =
             ChapterRevisionRetentionLoop(
+                store = ChapterRevision,
                 processor =
                     ChapterRevisionRetentionProcessor(
+                        store = ChapterRevision,
                         archiveRoot = { archiveRoot },
                         verifier = { ArchiveDeletionVerifier.NOT_CONFIGURED },
                         retryIntervalSeconds = { 300 },
@@ -833,8 +845,10 @@ class ChapterRevisionRetentionTest : ApplicationTest() {
 
         val loop =
             ChapterRevisionRetentionLoop(
+                store = ChapterRevision,
                 processor =
                     ChapterRevisionRetentionProcessor(
+                        store = ChapterRevision,
                         archiveRoot = { archiveRoot },
                         verifier = { ArchiveDeletionVerifier.NOT_CONFIGURED },
                         retryIntervalSeconds = { 300 },
@@ -862,6 +876,7 @@ class ChapterRevisionRetentionTest : ApplicationTest() {
 
         val processor =
             ChapterRevisionRetentionProcessor(
+                store = ChapterRevision,
                 archiveRoot = { archiveRoot },
                 verifier = { ArchiveDeletionVerifier.NOT_CONFIGURED },
                 retryIntervalSeconds = { 300 },

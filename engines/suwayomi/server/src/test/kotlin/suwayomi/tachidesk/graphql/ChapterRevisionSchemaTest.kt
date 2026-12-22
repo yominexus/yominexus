@@ -19,12 +19,12 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import suwayomi.tachidesk.graphql.server.GraphQLSchemaProvider
-import suwayomi.tachidesk.manga.model.dataclass.ChapterAcquisitionState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterArchiveState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterPublicationState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRetentionState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDisposition
 import suwayomi.tachidesk.test.ApplicationTest
+import yominexus.core.ChapterAcquisitionState
+import yominexus.core.ChapterArchiveState
+import yominexus.core.ChapterPublicationState
+import yominexus.core.ChapterRetentionState
+import yominexus.core.ChapterRevisionDisposition
 
 class ChapterRevisionSchemaTest {
     companion object {

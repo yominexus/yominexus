@@ -1,4 +1,4 @@
-package suwayomi.tachidesk.manga.impl
+package yominexus.core
 
 /*
  * Copyright (C) Contributors to the Suwayomi project
@@ -19,19 +19,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDataClass
-import suwayomi.tachidesk.server.ApplicationDirs
-import suwayomi.tachidesk.server.serverConfig
-import uy.kohesive.injekt.injectLazy
-import yominexus.core.ArchiveAbsenceVerification
-import yominexus.core.ArchiveDeletionVerifier
-import yominexus.core.ChapterRevisionArchiveArtifact
-import yominexus.core.ChapterRevisionArchiveArtifacts
-import yominexus.core.RcloneArchiveCommitVerifier
-import yominexus.core.saturatingEpochAdd
 import java.io.File
 import java.time.Instant
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * Keeps the retention window of a chapter identity in sync with the configured policy and removes
@@ -46,6 +35,7 @@ import kotlin.time.Duration.Companion.seconds
  * revision stays in `REMOTE_DELETE_PENDING`.
  */
 class ChapterRevisionRetentionProcessor(
+    private val store: ChapterRevisionStore,
     private val archiveRoot: () -> File,
     private val verifier: () -> ArchiveDeletionVerifier,
     private val retryIntervalSeconds: () -> Long,
@@ -93,7 +83,7 @@ class ChapterRevisionRetentionProcessor(
             return
         }
 
-        val identities = ChapterRevision.publishedActiveRevisionIdentitiesForMangas(mangaIds)
+        val identities = store.publishedActiveRevisionIdentitiesForMangas(mangaIds)
         if (identities.isEmpty()) {
             return
         }
@@ -121,7 +111,7 @@ class ChapterRevisionRetentionProcessor(
             return false
         }
 
-        val page = ChapterRevision.publishedActiveRevisionIdentities(sweepCursor, reconciliationBatch)
+        val page = store.publishedActiveRevisionIdentities(sweepCursor, reconciliationBatch)
         page.forEach { chapterKey -> reconcile(chapterKey) }
 
         synchronized(lock) {
@@ -138,21 +128,21 @@ class ChapterRevisionRetentionProcessor(
 
     /** Claims and prunes one revision; false when nothing is waiting to be pruned. */
     suspend fun pruneOne(): Boolean {
-        val claimed = ChapterRevision.claimNextPruneQueued(now()) ?: return false
+        val claimed = store.claimNextPruneQueued(now()) ?: return false
 
         try {
             // Re-check under the identity lock right before the filesystem is touched: a revision can
             // become the active one between the claim and here, and the payload of the active revision
             // must never be deleted. authorizePruneDeletion returns such a row to the retention window.
-            if (ChapterRevision.authorizePruneDeletion(claimed.id, now())) {
+            if (store.authorizePruneDeletion(claimed.id, now())) {
                 deleteArchivedCbz(archiveRoot(), claimed.candidateKey)
-                ChapterRevision.markRemoteDeletePending(claimed.id, now())
+                store.markRemoteDeletePending(claimed.id, now())
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             logger.warn(e) { "Failed to prune the archived payload of revision ${claimed.id}" }
-            ChapterRevision.deferPruneFailure(
+            store.deferPruneFailure(
                 id = claimed.id,
                 error = e.message ?: e.javaClass.simpleName,
                 retryIntervalSeconds = retryIntervalSeconds(),
@@ -165,20 +155,20 @@ class ChapterRevisionRetentionProcessor(
 
     /** Claims and checks one due deletion; false when nothing is due. */
     suspend fun verifyDueAbsence(): Boolean {
-        val claimed = ChapterRevision.claimNextDueRetentionVerification(now(), leaseSeconds()) ?: return false
+        val claimed = store.claimNextDueRetentionVerification(now(), leaseSeconds()) ?: return false
         checkAbsence(claimed)
         return true
     }
 
     private fun reconcile(chapterKey: String) {
-        runCatching { ChapterRevision.reconcileRetention(chapterKey, now()) }
+        runCatching { store.reconcileRetention(chapterKey, now()) }
             .onFailure { logger.error(it) { "Failed to reconcile the retention of chapter identity $chapterKey" } }
     }
 
     private suspend fun checkAbsence(claimed: ChapterRevisionDataClass) {
         val artifact = artifactOf(claimed)
         if (artifact == null) {
-            ChapterRevision.markPruneFailed(claimed.id, "the pruned archived artifacts are not recorded", now())
+            store.markPruneFailed(claimed.id, "the pruned archived artifacts are not recorded", now())
             return
         }
 
@@ -193,14 +183,14 @@ class ChapterRevisionRetentionProcessor(
 
         when (outcome) {
             is ArchiveAbsenceVerification.ConfirmedAbsent -> {
-                ChapterRevision.markPruned(claimed.id, now())
+                store.markPruned(claimed.id, now())
             }
 
             is ArchiveAbsenceVerification.NotAttempted -> {
                 // no verifier is configured, so nothing may be inferred and nothing may be scheduled:
                 // a later configuration turns this back into a due check on the next startup
                 logger.debug { "No remote verifier is configured for pruned revision ${claimed.id}" }
-                ChapterRevision.markRetentionVerificationPending(
+                store.markRetentionVerificationPending(
                     id = claimed.id,
                     reason = "no remote verifier is configured",
                     nextVerificationAt = null,
@@ -209,7 +199,7 @@ class ChapterRevisionRetentionProcessor(
             }
 
             is ArchiveAbsenceVerification.StillPresent -> {
-                ChapterRevision.markRetentionVerificationPending(
+                store.markRetentionVerificationPending(
                     id = claimed.id,
                     reason = outcome.reason,
                     nextVerificationAt = nextCheckAt(),
@@ -218,7 +208,7 @@ class ChapterRevisionRetentionProcessor(
             }
 
             is ArchiveAbsenceVerification.Pending -> {
-                ChapterRevision.markRetentionVerificationPending(
+                store.markRetentionVerificationPending(
                     id = claimed.id,
                     reason = outcome.reason,
                     nextVerificationAt = nextCheckAt(),
@@ -228,7 +218,7 @@ class ChapterRevisionRetentionProcessor(
 
             is ArchiveAbsenceVerification.Unconfirmed -> {
                 logger.debug { "Pruned chapter revision ${claimed.id} could not be confirmed: ${outcome.reason}" }
-                ChapterRevision.markPruneFailed(claimed.id, outcome.reason, now())
+                store.markPruneFailed(claimed.id, outcome.reason, now())
             }
         }
     }
@@ -268,6 +258,7 @@ class ChapterRevisionRetentionProcessor(
  * a committed transition sent can interrupt it.
  */
 class ChapterRevisionRetentionLoop(
+    private val store: ChapterRevisionStore,
     private val processor: ChapterRevisionRetentionProcessor,
     private val now: () -> Long = { Instant.now().epochSecond },
 ) {
@@ -327,13 +318,13 @@ class ChapterRevisionRetentionLoop(
      * unscheduled; configuring a remote has to make such rows due again without a restart.
      */
     fun configurationChanged() {
-        runCatching { ChapterRevision.schedulePendingRetentionVerifications(now()) }
+        runCatching { store.schedulePendingRetentionVerifications(now()) }
             .onFailure { logger.error(it) { "Failed to schedule pending chapter revision prunings" } }
         notifyWorkAvailable()
     }
 
     /** Reconciles, prunes or confirms one unit of work; false when there is nothing to do. */
-    internal suspend fun drainOnce(): Boolean {
+    suspend fun drainOnce(): Boolean {
         if (processor.reconcilePending()) {
             return true
         }
@@ -344,9 +335,9 @@ class ChapterRevisionRetentionLoop(
     }
 
     private suspend fun runLoop() {
-        runCatching { ChapterRevision.recoverInterruptedPruning() }
+        runCatching { store.recoverInterruptedPruning() }
             .onFailure { logger.error(it) { "Failed to recover interrupted chapter revision prunings" } }
-        runCatching { ChapterRevision.schedulePendingRetentionVerifications(now()) }
+        runCatching { store.schedulePendingRetentionVerifications(now()) }
             .onFailure { logger.error(it) { "Failed to schedule pending chapter revision prunings" } }
 
         // A publication commit and the retention wake it triggers are two separate commits; a crash
@@ -379,7 +370,7 @@ class ChapterRevisionRetentionLoop(
 
         val dueAt =
             try {
-                ChapterRevision.nextRetentionDueAt(now())
+                store.nextRetentionDueAt(now())
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -398,87 +389,5 @@ class ChapterRevisionRetentionLoop(
     private companion object {
         /** Bounded below so a due-but-unclaimable revision can never spin the loop. */
         const val MIN_WAIT_MILLIS = 1_000L
-    }
-}
-
-/**
- * Single, global accepted-revision retention worker.
- *
- * Pruning through the mounted archive happens even without a configured remote, but no revision is
- * ever reported as PRUNED until a verifier confirmed its absence directly against that remote.
- */
-object ChapterRevisionRetentionExecutor {
-    private val applicationDirs: ApplicationDirs by injectLazy()
-
-    private val loop by lazy {
-        ChapterRevisionRetentionLoop(
-            processor =
-                ChapterRevisionRetentionProcessor(
-                    archiveRoot = { File(applicationDirs.archiveRoot) },
-                    verifier = { configuredAbsenceVerifier() },
-                    retryIntervalSeconds = { serverConfig.archiveVerificationRetrySeconds.value.toLong() },
-                    leaseSeconds = {
-                        verificationLeaseSeconds(
-                            retryIntervalSeconds = serverConfig.archiveVerificationRetrySeconds.value.toLong(),
-                            commandTimeoutSeconds = serverConfig.archiveVerificationTimeoutSeconds.value.toLong(),
-                        )
-                    },
-                ),
-        )
-    }
-
-    private fun configuredAbsenceVerifier(): ArchiveDeletionVerifier {
-        val remote = serverConfig.archiveRcloneRemote.value
-        if (remote.isBlank()) {
-            return ArchiveDeletionVerifier.NOT_CONFIGURED
-        }
-
-        val verifier =
-            RcloneArchiveCommitVerifier(
-                executable = serverConfig.archiveRcloneExecutable.value,
-                remoteRoot = remote,
-                timeout = serverConfig.archiveVerificationTimeoutSeconds.value.seconds,
-            )
-
-        return ArchiveDeletionVerifier { artifact -> verifier.verifyAbsent(artifact) }
-    }
-
-    fun start() = loop.start()
-
-    fun stop() = loop.stop()
-
-    fun notifyWorkAvailable() = loop.notifyWorkAvailable()
-
-    /** Reconciles exactly one chapter identity, which is what a review decision changes. */
-    fun requestIdentity(chapterKey: String) = loop.requestIdentity(chapterKey)
-
-    /** Reconciles every published chapter identity, which is what a policy change needs. */
-    fun requestSweep() = loop.requestSweep()
-
-    /** Reconciles only the published identities of the given series, which is what a per-series override needs. */
-    fun requestMangas(mangaIds: List<Int>) = loop.requestMangas(mangaIds)
-
-    /**
-     * Called when the remote verification configuration changed.
-     *
-     * It schedules the deletions that were left unschedulable while no remote was configured and
-     * wakes the worker, so a newly configured remote is picked up without a restart.
-     */
-    fun configurationChanged() = loop.configurationChanged()
-
-    /**
-     * Requeues revisions whose pruning failed, preserving their attempt count.
-     *
-     * A pruned revision is never requeued: its payload is gone for good and can only come back by
-     * being acquired again.
-     */
-    fun retry(ids: List<Int>): List<ChapterRevisionDataClass> {
-        val retried = ChapterRevision.retryPruning(ids)
-        if (retried.isEmpty()) {
-            return emptyList()
-        }
-
-        notifyWorkAvailable()
-        return retried
     }
 }

@@ -22,8 +22,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assertions.fail
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
-import suwayomi.tachidesk.manga.model.dataclass.ChapterAcquisitionState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDataClass
 import suwayomi.tachidesk.manga.model.dataclass.MangaAcquisitionPolicy
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionTable
 import suwayomi.tachidesk.manga.model.table.ChapterTable
@@ -35,6 +33,10 @@ import suwayomi.tachidesk.test.ApplicationTest
 import suwayomi.tachidesk.test.clearTables
 import suwayomi.tachidesk.test.createChapters
 import suwayomi.tachidesk.test.createLibraryManga
+import yominexus.core.ChapterAcquisitionState
+import yominexus.core.ChapterRevisionAcquisitionLoop
+import yominexus.core.ChapterRevisionAcquisitionProcessor
+import yominexus.core.ChapterRevisionDataClass
 import yominexus.core.ChapterRevisionStaging
 import yominexus.core.ChapterRevisionValidation
 import yominexus.core.ChapterSource
@@ -49,7 +51,10 @@ import java.util.UUID
 class ChapterRevisionAcquisitionTest : ApplicationTest() {
     private val stagingRoot: File = File("build/tmp/chapter-revision-staging-${UUID.randomUUID()}")
 
-    private fun processor(access: ChapterSource) = ChapterRevisionAcquisitionProcessor(source = access, stagingRoot = { stagingRoot })
+    private fun processor(access: ChapterSource) =
+        ChapterRevisionAcquisitionProcessor(store = ChapterRevision, cleanupRetrySeconds = {
+            60L
+        }, source = access, stagingRoot = { stagingRoot })
 
     /** A minimal PNG so the staged files pass the image type check. */
     private fun pngBytes(marker: Int): ByteArray =
@@ -256,7 +261,12 @@ class ChapterRevisionAcquisitionTest : ApplicationTest() {
         val succeeding = createCandidate("ACQ_OK", MangaAcquisitionPolicy.AUTO)
         var requests = 0
         val access = FakeSource { if (requests++ == 0) null else listOf(pngBytes(9)) }
-        val loop = ChapterRevisionAcquisitionLoop(processor(access))
+        val loop =
+            ChapterRevisionAcquisitionLoop(
+                store = ChapterRevision,
+                cleanupStaging = { sweepCleanupUnchangedStaging() },
+                processor = processor(access),
+            )
 
         runBlocking {
             assertTrue(loop.drainOnce())

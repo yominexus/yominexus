@@ -15,7 +15,7 @@ import suwayomi.tachidesk.manga.impl.ChapterRevisionArchiveExecutor
 import suwayomi.tachidesk.manga.impl.ChapterRevisionPublicationExecutor
 import suwayomi.tachidesk.manga.impl.ChapterRevisionRetentionExecutor
 import suwayomi.tachidesk.manga.impl.ChapterRevisionVisualAnalysisExecutor
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionReviewAction
+import yominexus.core.ChapterRevisionReviewAction
 
 class ChapterRevisionMutation {
     data class RetryChapterRevisionVisualAnalysesInput(

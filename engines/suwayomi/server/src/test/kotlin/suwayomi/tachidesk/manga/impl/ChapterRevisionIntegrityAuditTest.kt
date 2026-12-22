@@ -23,14 +23,9 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import suwayomi.tachidesk.graphql.mutations.ChapterIntegrityAuditMutation
 import suwayomi.tachidesk.graphql.queries.ChapterIntegrityAuditQuery
-import suwayomi.tachidesk.manga.model.dataclass.ChapterArchiveState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterIntegrityAuditItemState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterIntegrityAuditKind
 import suwayomi.tachidesk.manga.model.dataclass.ChapterIntegrityAuditSessionState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterPublicationState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRetentionState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDisposition
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionIntegrityState
 import suwayomi.tachidesk.manga.model.table.ChapterIntegrityAuditItemTable
 import suwayomi.tachidesk.manga.model.table.ChapterIntegrityAuditScheduleTable
 import suwayomi.tachidesk.manga.model.table.ChapterIntegrityAuditSessionTable
@@ -44,8 +39,13 @@ import suwayomi.tachidesk.test.createLibraryManga
 import yominexus.core.ArchiveAbsenceVerification
 import yominexus.core.ArchiveIntegrityVerification
 import yominexus.core.ArchiveIntegrityVerifier
+import yominexus.core.ChapterArchiveState
+import yominexus.core.ChapterPublicationState
+import yominexus.core.ChapterRetentionState
 import yominexus.core.ChapterRevisionArchiveArtifact
 import yominexus.core.ChapterRevisionArchiveArtifacts
+import yominexus.core.ChapterRevisionDisposition
+import yominexus.core.ChapterRevisionIntegrityState
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 

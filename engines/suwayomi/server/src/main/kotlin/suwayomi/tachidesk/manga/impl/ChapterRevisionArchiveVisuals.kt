@@ -7,11 +7,8 @@ package suwayomi.tachidesk.manga.impl
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-import yominexus.core.ChapterRevisionArchiveManifestVisualAnalysis
 import yominexus.core.ChapterRevisionArchiveManifestVisualComparison
 import yominexus.core.ChapterRevisionArchiveManifestVisualPage
-import yominexus.core.ChapterVisualAnalysisFailure
-import yominexus.core.ChapterVisualAnalysisState
 
 /**
  * Reads the visual comparison of a revision for the sidecar manifest.
@@ -53,26 +50,4 @@ object ChapterRevisionArchiveVisuals {
                 },
         )
     }
-
-    /**
-     * The terminal state of the visual analysis of one revision, whatever it turned out to be.
-     *
-     * Recorded even when no comparison exists, because "the archive holds no comparison of this
-     * revision" is itself the audit: a reader has to be able to tell a revision that owed nothing
-     * apart from one whose comparison failed, and a failed one apart from a limited one. The failure is
-     * a category rather than a message, so nothing local - a path, a URL, a source error - can end up
-     * inside a portable manifest.
-     */
-    fun analysisOf(
-        state: ChapterVisualAnalysisState,
-        attempts: Int,
-        completedAt: Long?,
-        failure: ChapterVisualAnalysisFailure?,
-    ): ChapterRevisionArchiveManifestVisualAnalysis =
-        ChapterRevisionArchiveManifestVisualAnalysis(
-            state = state,
-            attempts = attempts,
-            completedAt = completedAt,
-            failureCategory = failure?.name,
-        )
 }

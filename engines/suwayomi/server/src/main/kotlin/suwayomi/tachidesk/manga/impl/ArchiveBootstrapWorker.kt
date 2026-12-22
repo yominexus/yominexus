@@ -26,6 +26,7 @@ import suwayomi.tachidesk.manga.model.table.MangaUserTable
 import suwayomi.tachidesk.manga.model.table.toDataClass
 import suwayomi.tachidesk.server.user.ARCHIVE_OWNER_ID
 import yominexus.core.ChapterRevisionWorkerLoop
+import yominexus.core.waitMillisUntil
 import java.time.Instant
 
 /** What processing one series of a bootstrap produced. */

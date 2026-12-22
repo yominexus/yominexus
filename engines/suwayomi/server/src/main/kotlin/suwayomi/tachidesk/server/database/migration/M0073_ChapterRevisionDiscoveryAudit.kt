@@ -8,7 +8,7 @@ package suwayomi.tachidesk.server.database.migration
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import de.neonew.exposed.migrations.helpers.SQLMigration
-import suwayomi.tachidesk.manga.model.dataclass.ChapterAcquisitionState
+import yominexus.core.ChapterAcquisitionState
 import yominexus.core.ChapterRevisionDiscoveryReason
 import yominexus.core.ChapterRevisionSignalConfidence
 

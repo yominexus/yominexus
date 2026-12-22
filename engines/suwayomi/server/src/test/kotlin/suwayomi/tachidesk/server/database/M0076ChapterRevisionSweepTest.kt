@@ -14,11 +14,11 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import suwayomi.tachidesk.manga.model.dataclass.ChapterArchiveState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepItemState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepKind
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepSessionState
 import suwayomi.tachidesk.server.database.migration.M0076_ChapterRevisionSweep
+import yominexus.core.ChapterArchiveState
 import yominexus.core.ChapterRevisionComparisonState
 import java.sql.Connection
 import java.sql.DriverManager

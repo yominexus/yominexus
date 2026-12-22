@@ -23,12 +23,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import suwayomi.tachidesk.manga.model.dataclass.ChapterAcquisitionState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterArchiveState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterPublicationState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDisposition
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionReviewAction
 import suwayomi.tachidesk.manga.model.dataclass.MangaAcquisitionPolicy
 import suwayomi.tachidesk.manga.model.table.ChapterPublicationEventTable
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionTable
@@ -39,9 +34,17 @@ import suwayomi.tachidesk.test.ApplicationTest
 import suwayomi.tachidesk.test.clearTables
 import suwayomi.tachidesk.test.createChapters
 import suwayomi.tachidesk.test.createLibraryManga
+import yominexus.core.ChapterAcquisitionState
+import yominexus.core.ChapterArchiveState
+import yominexus.core.ChapterPublicationState
 import yominexus.core.ChapterRevisionArchiveArtifacts
 import yominexus.core.ChapterRevisionArtifactDigest
+import yominexus.core.ChapterRevisionDisposition
 import yominexus.core.ChapterRevisionLibrary
+import yominexus.core.ChapterRevisionPublicationLoop
+import yominexus.core.ChapterRevisionPublicationProcessor
+import yominexus.core.ChapterRevisionReviewAction
+import yominexus.core.publicationTemporaryFile
 import java.io.File
 import java.security.MessageDigest
 import java.util.UUID
@@ -51,7 +54,10 @@ import java.util.concurrent.atomic.AtomicInteger
 
 class ChapterRevisionPublicationTest : ApplicationTest() {
     private lateinit var archiveRoot: File
-    private val processor get() = ChapterRevisionPublicationProcessor(archiveRoot = { archiveRoot })
+    private val processor get() =
+        ChapterRevisionPublicationProcessor(store = ChapterRevision, events = ChapterRevisionPublicationEvents, archiveRoot = {
+            archiveRoot
+        })
 
     @BeforeEach
     fun setUp() {
@@ -555,7 +561,7 @@ class ChapterRevisionPublicationTest : ApplicationTest() {
     @Test
     fun `the publication loop reconciles and publishes a confirmed candidate after a restart`() {
         val seeded = seedConfirmedActiveRevision("PUBLISH_LOOP_RECONCILE", "loop".toByteArray(), active = false)
-        val loop = ChapterRevisionPublicationLoop(processor)
+        val loop = ChapterRevisionPublicationLoop(store = ChapterRevision, events = ChapterRevisionPublicationEvents, processor = processor)
         try {
             loop.start()
             assertTrue(

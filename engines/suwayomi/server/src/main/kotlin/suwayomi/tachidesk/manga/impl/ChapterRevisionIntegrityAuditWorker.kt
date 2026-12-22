@@ -11,14 +11,15 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
 import suwayomi.tachidesk.manga.model.dataclass.ChapterIntegrityAuditItemDataClass
 import suwayomi.tachidesk.manga.model.dataclass.ChapterIntegrityAuditItemState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionIntegrityState
 import suwayomi.tachidesk.server.serverConfig
 import yominexus.core.ArchiveAbsenceVerification
 import yominexus.core.ArchiveIntegrityVerification
 import yominexus.core.ArchiveIntegrityVerifier
 import yominexus.core.ChapterRevisionArchiveArtifact
+import yominexus.core.ChapterRevisionDataClass
+import yominexus.core.ChapterRevisionIntegrityState
 import yominexus.core.ChapterRevisionWorkerLoop
+import yominexus.core.waitMillisUntil
 import java.time.Instant
 
 private val logger = KotlinLogging.logger {}

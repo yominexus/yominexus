@@ -46,28 +46,6 @@ enum class CanonicalBindingEligibility {
     val isAcquisitionEligible: Boolean get() = this != NON_ACTIVE
 }
 
-/**
- * Immutable snapshot of the canonical binding a revision candidate was discovered under.
- *
- * Recorded per candidate - never read back from the live binding - so detaching, re-binding or
- * deleting the work or the manga afterwards cannot rewrite what the discovery was made for. It is
- * also what the archive manifest carries (schema version 5), so the archive stays intelligible
- * without the database.
- *
- * There is deliberately no cross-source chapter identity here. Candidate keys and the single-active
- * -revision invariant remain source scoped, because two source chapters are not known to be
- * equivalent; establishing that is a manual, reversible mapping decision, not something discovery
- * may assume.
- */
-data class CanonicalBindingSnapshot(
-    val workKey: String,
-    val bindingRole: CanonicalBindingRole,
-    val bindingPriority: Int,
-    val bindingPrimary: Boolean,
-    val bindingSourceId: Long?,
-    val bindingMangaUrl: String?,
-)
-
 /** One canonical work: the archive-level series several source bindings may belong to. */
 data class CanonicalWorkDataClass(
     val id: Int,

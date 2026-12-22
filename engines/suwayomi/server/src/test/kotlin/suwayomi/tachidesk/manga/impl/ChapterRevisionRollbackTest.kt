@@ -23,17 +23,18 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import suwayomi.tachidesk.graphql.mutations.ChapterRevisionRollbackMutation
 import suwayomi.tachidesk.graphql.queries.ChapterRevisionRollbackQuery
-import suwayomi.tachidesk.manga.model.dataclass.ChapterArchiveState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterPublicationState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRetentionState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDisposition
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionIntegrityState
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionRollbackTable
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionTable
 import suwayomi.tachidesk.test.ApplicationTest
 import suwayomi.tachidesk.test.clearTables
 import suwayomi.tachidesk.test.createLibraryManga
+import yominexus.core.ChapterArchiveState
+import yominexus.core.ChapterPublicationState
+import yominexus.core.ChapterRetentionState
 import yominexus.core.ChapterRevisionArchiveArtifacts
+import yominexus.core.ChapterRevisionDisposition
+import yominexus.core.ChapterRevisionIntegrityState
+import yominexus.core.ChapterRevisionReviewAction
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 
@@ -420,7 +421,7 @@ class ChapterRevisionRollbackTest : ApplicationTest() {
                 start.await()
                 ChapterRevision.review(
                     listOf(candidate),
-                    suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionReviewAction.ACCEPT_CANDIDATE,
+                    ChapterRevisionReviewAction.ACCEPT_CANDIDATE,
                 )
                 outcomes += "accept"
             }

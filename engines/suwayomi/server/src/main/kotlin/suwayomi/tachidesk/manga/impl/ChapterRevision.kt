@@ -9,8 +9,6 @@ package suwayomi.tachidesk.manga.impl
 
 import eu.kanade.tachiyomi.source.local.LocalSource
 import eu.kanade.tachiyomi.util.lang.Hash
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import org.jetbrains.exposed.v1.core.Expression
 import org.jetbrains.exposed.v1.core.Op
@@ -37,15 +35,7 @@ import org.jetbrains.exposed.v1.jdbc.select
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
-import suwayomi.tachidesk.manga.model.dataclass.ChapterAcquisitionState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterArchiveState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterPublicationState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRetentionState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDisposition
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionIntegrityState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionReviewAction
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionRollbackDataClass
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepItemState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepSessionState
@@ -61,13 +51,27 @@ import suwayomi.tachidesk.manga.model.table.effectiveAcquisitionPolicy
 import suwayomi.tachidesk.manga.model.table.storedAcquisitionPolicyOverride
 import suwayomi.tachidesk.manga.model.table.toDataClass
 import suwayomi.tachidesk.server.serverConfig
+import yominexus.core.ChapterAcquisitionState
+import yominexus.core.ChapterArchiveState
+import yominexus.core.ChapterPublicationState
+import yominexus.core.ChapterRetentionState
 import yominexus.core.ChapterRevisionArchiveArtifact
+import yominexus.core.ChapterRevisionArchiveManifestVisualComparison
 import yominexus.core.ChapterRevisionArtifactDigest
+import yominexus.core.ChapterRevisionClassificationOutcome
 import yominexus.core.ChapterRevisionComparisonState
+import yominexus.core.ChapterRevisionCompletion
+import yominexus.core.ChapterRevisionDataClass
 import yominexus.core.ChapterRevisionDiscoveryReason
+import yominexus.core.ChapterRevisionDisposition
+import yominexus.core.ChapterRevisionIntegrityState
 import yominexus.core.ChapterRevisionMetadataField
+import yominexus.core.ChapterRevisionPublicationConflictException
+import yominexus.core.ChapterRevisionReviewAction
 import yominexus.core.ChapterRevisionSignalConfidence
+import yominexus.core.ChapterRevisionStore
 import yominexus.core.ChapterVisualAnalysisState
+import yominexus.core.canonicalMemoObject
 import yominexus.core.epochSecondAfter
 import yominexus.core.saturatingEpochAdd
 import java.time.Instant
@@ -156,7 +160,7 @@ internal fun ChapterRevisionDataClass.deletionStartedOrPayloadGone(): Boolean =
  * the existing download queue. Approving a candidate only records permission to acquire/archive it;
  * it does not mark any content as archived (that would be [ChapterRevisionDisposition.ACCEPTED]).
  */
-object ChapterRevision {
+object ChapterRevision : ChapterRevisionStore {
     private val approvableStates =
         setOf(
             ChapterAcquisitionState.PENDING_APPROVAL,
@@ -291,21 +295,7 @@ object ChapterRevision {
     /** Canonical source memo representation: object keys sorted recursively, array order retained. */
     fun canonicalMemo(memo: JsonObject): String = canonicalMemoObject(memo).toString()
 
-    /**
-     * Canonical form of a source memo: object keys sorted recursively, array order retained.
-     *
-     * The candidate key and the durable sidecar manifest both build on it, so two equivalent memos
-     * which only differ in key order can neither produce two candidates nor two different manifest
-     * byte sequences for the same revision.
-     */
-    fun canonicalMemoObject(memo: JsonObject): JsonObject = canonicalJsonElement(memo) as JsonObject
-
-    private fun canonicalJsonElement(element: JsonElement): JsonElement =
-        when (element) {
-            is JsonObject -> JsonObject(element.entries.sortedBy { it.key }.associate { it.key to canonicalJsonElement(it.value) })
-            is JsonArray -> JsonArray(element.map(::canonicalJsonElement))
-            else -> element
-        }
+    override fun visualComparisonOf(id: Int): ChapterRevisionArchiveManifestVisualComparison? = ChapterRevisionArchiveVisuals.auditOf(id)
 
     /** Acquisition-relevant immutable fields which differ between two normalized snapshots. */
     fun changedMetadataFields(
@@ -598,12 +588,12 @@ object ChapterRevision {
      * @return the completed revision and what it was classified as, or null when the row was no
      * longer validating - a cancel or a retry that won the race.
      */
-    fun markCompleteAndClassify(
+    override fun markCompleteAndClassify(
         id: Int,
         pageCount: Int,
         contentHash: String,
         candidatePath: String,
-        now: Long = Instant.now().epochSecond,
+        now: Long,
     ): ChapterRevisionCompletion? =
         transaction {
             val candidate =
@@ -786,9 +776,9 @@ object ChapterRevision {
      * Clearing the due time together with the path is what stops a removed revision from being claimed
      * again: the row stops being due at all rather than staying due with nothing left to do.
      */
-    fun markUnchangedStagingCleaned(
+    override fun markUnchangedStagingCleaned(
         id: Int,
-        now: Long = Instant.now().epochSecond,
+        now: Long,
     ): Boolean =
         transaction {
             ChapterRevisionTable.update({
@@ -809,10 +799,10 @@ object ChapterRevision {
      * which is what keeps one directory that cannot be removed right now from spinning or from blocking
      * a row that is due immediately. The delay saturates, so a due time can never wrap into the past.
      */
-    fun deferUnchangedStagingCleanup(
+    override fun deferUnchangedStagingCleanup(
         id: Int,
         retryIntervalSeconds: Long,
-        now: Long = Instant.now().epochSecond,
+        now: Long,
     ): Boolean =
         transaction {
             ChapterRevisionTable.update({
@@ -824,21 +814,6 @@ object ChapterRevision {
                 it[updatedAt] = now
             } > 0
         }
-
-    /** What a completed acquisition did to the revision queue. */
-    enum class ChapterRevisionClassificationOutcome {
-        /** the content differs from the active revision, or nothing was active: continue normally */
-        CONTINUE,
-
-        /** byte-identical to the already archived active revision: terminal, never archived */
-        UNCHANGED,
-    }
-
-    /** One completed acquisition together with its classification. */
-    data class ChapterRevisionCompletion(
-        val revision: ChapterRevisionDataClass,
-        val outcome: ChapterRevisionClassificationOutcome,
-    )
 
     fun createCandidates(
         sourceId: Long?,
@@ -1054,7 +1029,7 @@ object ChapterRevision {
      * The row is locked and re-checked under the lock, so a second claimant can never observe a
      * revision that is already being acquired.
      */
-    fun claimNextQueued(now: Long = Instant.now().epochSecond): ChapterRevisionDataClass? =
+    override fun claimNextQueued(now: Long): ChapterRevisionDataClass? =
         transaction {
             val queued =
                 ChapterRevisionTable
@@ -1083,10 +1058,10 @@ object ChapterRevision {
                 .let { ChapterRevisionTable.toDataClass(it) }
         }
 
-    fun markDownloadedLocal(
+    override fun markDownloadedLocal(
         id: Int,
         candidatePath: String,
-        now: Long = Instant.now().epochSecond,
+        now: Long,
     ): Boolean =
         guardedUpdate(id, listOf(ChapterAcquisitionState.DOWNLOADING)) {
             it[ChapterRevisionTable.acquisitionState] = ChapterAcquisitionState.DOWNLOADED_LOCAL.name
@@ -1094,9 +1069,9 @@ object ChapterRevision {
             it[ChapterRevisionTable.updatedAt] = now
         }
 
-    fun markValidating(
+    override fun markValidating(
         id: Int,
-        now: Long = Instant.now().epochSecond,
+        now: Long,
     ): Boolean =
         guardedUpdate(id, listOf(ChapterAcquisitionState.DOWNLOADED_LOCAL)) {
             it[ChapterRevisionTable.acquisitionState] = ChapterAcquisitionState.VALIDATING.name
@@ -1120,23 +1095,23 @@ object ChapterRevision {
             it[ChapterRevisionTable.updatedAt] = now
         }
 
-    fun markDownloadFailed(
+    override fun markDownloadFailed(
         id: Int,
         error: String,
-        now: Long = Instant.now().epochSecond,
+        now: Long,
     ): Boolean = markFailed(id, ChapterAcquisitionState.DOWNLOAD_FAILED, error, now)
 
-    fun markValidationFailed(
+    override fun markValidationFailed(
         id: Int,
         error: String,
-        now: Long = Instant.now().epochSecond,
+        now: Long,
     ): Boolean = markFailed(id, ChapterAcquisitionState.VALIDATION_FAILED, error, now)
 
     /**
      * Returns revisions a shutdown left mid acquisition to the queue. Attempts are preserved and any
      * staged pages are kept, so recovery resumes instead of downloading the pages again.
      */
-    fun recoverInterrupted(now: Long = Instant.now().epochSecond): Int =
+    override fun recoverInterrupted(now: Long): Int =
         transaction {
             ChapterRevisionTable.update({
                 ChapterRevisionTable.acquisitionState inList inFlightStates.map { it.name }
@@ -1164,7 +1139,7 @@ object ChapterRevision {
      * Acquisition and archive state are independent: only an acquisition `COMPLETE` revision is
      * claimed, and nothing here changes how the chapter was acquired.
      */
-    fun claimNextArchiveCommit(now: Long = Instant.now().epochSecond): ChapterRevisionDataClass? =
+    override fun claimNextArchiveCommit(now: Long): ChapterRevisionDataClass? =
         transaction {
             val candidate =
                 ChapterRevisionTable
@@ -1199,7 +1174,7 @@ object ChapterRevision {
      * Published artifacts are deliberately kept; the next attempt reuses them only when their digest
      * matches what it rebuilds.
      */
-    fun recoverInterruptedArchives(now: Long = Instant.now().epochSecond): Int =
+    override fun recoverInterruptedArchives(now: Long): Int =
         transaction {
             ChapterRevisionTable.update({
                 ChapterRevisionTable.archiveState inList archiveInFlightStates.map { it.name }
@@ -1215,7 +1190,7 @@ object ChapterRevision {
      * This is intentionally not a durability claim: the artifact is only known to be written, not
      * confirmed on remote storage. A remote durability check is scheduled immediately.
      */
-    fun markRemotePending(
+    override fun markRemotePending(
         id: Int,
         cbzPath: String,
         manifestPath: String,
@@ -1224,7 +1199,7 @@ object ChapterRevision {
         manifestHash: String,
         manifestSize: Long,
         archivedAt: Long,
-        now: Long = Instant.now().epochSecond,
+        now: Long,
     ): Boolean =
         guardedArchiveUpdate(id, archiveInFlightStates) {
             it[ChapterRevisionTable.archiveState] = ChapterArchiveState.REMOTE_PENDING.name
@@ -1246,10 +1221,10 @@ object ChapterRevision {
      * The revision stays published and its artifacts and acquisition state are untouched; only the
      * archive dimension becomes retryable.
      */
-    fun markArchiveUnconfirmed(
+    override fun markArchiveUnconfirmed(
         id: Int,
         error: String,
-        now: Long = Instant.now().epochSecond,
+        now: Long,
     ): Boolean =
         guardedArchiveUpdate(id, archiveUnconfirmableStates) {
             it[ChapterRevisionTable.archiveState] = ChapterArchiveState.ARCHIVE_UNCONFIRMED.name
@@ -1265,9 +1240,9 @@ object ChapterRevision {
      * overwrite a hard [ChapterArchiveState.ARCHIVE_UNCONFIRMED] result; that state is cleared by an
      * explicit archive retry and republication instead.
      */
-    fun markRemoteConfirmed(
+    override fun markRemoteConfirmed(
         id: Int,
-        now: Long = Instant.now().epochSecond,
+        now: Long,
     ): Boolean =
         guardedArchiveUpdate(id, listOf(ChapterArchiveState.REMOTE_PENDING)) {
             it[ChapterRevisionTable.archiveState] = ChapterArchiveState.REMOTE_CONFIRMED.name
@@ -1276,10 +1251,10 @@ object ChapterRevision {
             it[ChapterRevisionTable.updatedAt] = now
         }
 
-    fun markArchiveCommitFailed(
+    override fun markArchiveCommitFailed(
         id: Int,
         error: String,
-        now: Long = Instant.now().epochSecond,
+        now: Long,
     ): Boolean =
         guardedArchiveUpdate(id, archiveInFlightStates) {
             it[ChapterRevisionTable.archiveState] = ChapterArchiveState.COMMIT_FAILED.name
@@ -1317,8 +1292,8 @@ object ChapterRevision {
      * merely the retry cadence, otherwise another instance could claim a row whose command is still
      * running. Acquisition and archive commit state are untouched.
      */
-    fun claimNextDueVerification(
-        now: Long = Instant.now().epochSecond,
+    override fun claimNextDueVerification(
+        now: Long,
         leaseSeconds: Long,
     ): ChapterRevisionDataClass? =
         transaction {
@@ -1357,7 +1332,7 @@ object ChapterRevision {
      * A pending revision without a scheduled time - one that reached REMOTE_PENDING before
      * verification existed - counts as due now.
      */
-    fun nextVerificationDueAt(now: Long = Instant.now().epochSecond): Long? =
+    override fun nextVerificationDueAt(now: Long): Long? =
         transaction {
             val dueNow =
                 ChapterRevisionTable
@@ -1385,10 +1360,10 @@ object ChapterRevision {
      *
      * The revision deliberately stays REMOTE_PENDING; only the reason and timestamp are updated.
      */
-    fun markVerificationPending(
+    override fun markVerificationPending(
         id: Int,
         reason: String,
-        now: Long = Instant.now().epochSecond,
+        now: Long,
     ): Boolean =
         guardedArchiveUpdate(id, listOf(ChapterArchiveState.REMOTE_PENDING)) {
             it[ChapterRevisionTable.archiveLastError] = reason.take(MAX_ERROR_LENGTH)
@@ -1404,7 +1379,7 @@ object ChapterRevision {
      * The oldest pending cleanup comes first, so a batch that keeps failing would starve the rows
      * behind it; such a revision is moved to the back with [deferCandidateCleanup] instead.
      */
-    fun revisionsAwaitingCleanup(limit: Int): List<ChapterRevisionDataClass> =
+    override fun revisionsAwaitingCleanup(limit: Int): List<ChapterRevisionDataClass> =
         transaction {
             ChapterRevisionTable
                 .selectAll()
@@ -1423,9 +1398,9 @@ object ChapterRevision {
      * it lets later confirmed revisions be cleaned up instead of being blocked behind a file that
      * cannot be deleted right now. The revision keeps its confirmation and its cleanup marker.
      */
-    fun deferCandidateCleanup(
+    override fun deferCandidateCleanup(
         id: Int,
-        now: Long = Instant.now().epochSecond,
+        now: Long,
     ): Boolean =
         transaction {
             val latestCleanupTimestamp =
@@ -1451,9 +1426,9 @@ object ChapterRevision {
         }
 
     /** Clears the pending-cleanup marker of a confirmed revision after its local files are gone. */
-    fun markCandidateCleanupComplete(
+    override fun markCandidateCleanupComplete(
         id: Int,
-        now: Long = Instant.now().epochSecond,
+        now: Long,
     ): Boolean =
         transaction {
             ChapterRevisionTable.update({
@@ -1583,9 +1558,9 @@ object ChapterRevision {
      * confirmed later must not silently replace the active one, so it stays a reviewable candidate
      * until an explicit [ChapterRevisionReviewAction.ACCEPT_CANDIDATE].
      */
-    fun activateIfFirstConfirmed(
+    override fun activateIfFirstConfirmed(
         id: Int,
-        now: Long = Instant.now().epochSecond,
+        now: Long,
     ): Boolean =
         transaction {
             val candidate =
@@ -1624,7 +1599,7 @@ object ChapterRevision {
      * confirmed later stays reviewable. When several confirmed candidates of one identity are
      * waiting, the newest one wins, which is the same rule an explicit multi-accept uses.
      */
-    fun reconcileConfirmedActivations(now: Long = Instant.now().epochSecond): List<Int> =
+    override fun reconcileConfirmedActivations(now: Long): List<Int> =
         transaction {
             val confirmedCandidates =
                 ChapterRevisionTable
@@ -1674,12 +1649,12 @@ object ChapterRevision {
      * of the bytes that actually landed there. It runs inside the transaction, so a failure leaves
      * the revision claimed and the restart recovery simply retries it.
      */
-    fun publishActiveCopy(
+    override fun publishActiveCopy(
         id: Int,
         relativeActivePath: String,
-        now: Long = Instant.now().epochSecond,
+        now: Long,
         replaceActiveCopy: () -> ChapterRevisionArtifactDigest,
-        onPublished: (published: ChapterRevisionDataClass, replacedActiveCbzPath: String?) -> Unit = { _, _ -> },
+        onPublished: (published: ChapterRevisionDataClass, replacedActiveCbzPath: String?) -> Unit,
     ): Boolean =
         transaction {
             val revision =
@@ -1765,7 +1740,7 @@ object ChapterRevision {
      * Only an active, remotely-confirmed revision can be claimed, so a candidate that was never
      * confirmed can never become visible in the library.
      */
-    fun claimNextPublication(now: Long = Instant.now().epochSecond): ChapterRevisionDataClass? =
+    override fun claimNextPublication(now: Long): ChapterRevisionDataClass? =
         transaction {
             val candidate =
                 ChapterRevisionTable
@@ -1795,9 +1770,9 @@ object ChapterRevision {
         }
 
     /** Returns a claim that turned out to be unreachable - a fenced-out attempt - to the queue. */
-    fun releasePublicationClaim(
+    override fun releasePublicationClaim(
         id: Int,
-        now: Long = Instant.now().epochSecond,
+        now: Long,
     ): Boolean =
         guardedPublicationUpdate(id, listOf(ChapterPublicationState.PUBLISHING)) {
             it[publicationState] = ChapterPublicationState.NOT_PUBLISHED.name
@@ -1805,7 +1780,7 @@ object ChapterRevision {
         }
 
     /** Recovers every publication a shutdown left in flight. */
-    fun recoverInterruptedPublications(now: Long = Instant.now().epochSecond): Int =
+    override fun recoverInterruptedPublications(now: Long): Int =
         transaction {
             ChapterRevisionTable.update({ ChapterRevisionTable.publicationState eq ChapterPublicationState.PUBLISHING.name }) {
                 it[publicationState] = ChapterPublicationState.NOT_PUBLISHED.name
@@ -1813,10 +1788,10 @@ object ChapterRevision {
             }
         }
 
-    fun markPublicationFailed(
+    override fun markPublicationFailed(
         id: Int,
         error: String,
-        now: Long = Instant.now().epochSecond,
+        now: Long,
     ): Boolean =
         guardedPublicationUpdate(id, listOf(ChapterPublicationState.PUBLISHING)) {
             it[publicationState] = ChapterPublicationState.PUBLICATION_FAILED.name
@@ -2001,9 +1976,9 @@ object ChapterRevision {
      *
      * @return true when the persisted retention state of this identity changed.
      */
-    fun reconcileRetention(
+    override fun reconcileRetention(
         chapterKey: String,
-        now: Long = Instant.now().epochSecond,
+        now: Long,
     ): Boolean =
         transaction {
             lockChapterIdentities(listOf(chapterKey))
@@ -2101,7 +2076,7 @@ object ChapterRevision {
      * The retention sweep walks this page by page, so a library-wide policy change is bounded
      * instead of loading every revision of every chapter at once.
      */
-    fun publishedActiveRevisionIdentities(
+    override fun publishedActiveRevisionIdentities(
         afterChapterKey: String?,
         limit: Int,
     ): List<String> =
@@ -2128,7 +2103,7 @@ object ChapterRevision {
      * A per-series retention override only changes those series, so this is the targeted form of the
      * library-wide [publishedActiveRevisionIdentities] page and never scans the remaining series.
      */
-    fun publishedActiveRevisionIdentitiesForMangas(mangaIds: List<Int>): List<String> =
+    override fun publishedActiveRevisionIdentitiesForMangas(mangaIds: List<Int>): List<String> =
         transaction {
             ChapterRevisionTable
                 .selectAll()
@@ -2147,7 +2122,7 @@ object ChapterRevision {
      * The state and the active marker are both part of the claim, so a row that returned to the
      * retention window - or that somehow became the active revision - can never be claimed.
      */
-    fun claimNextPruneQueued(now: Long = Instant.now().epochSecond): ChapterRevisionDataClass? =
+    override fun claimNextPruneQueued(now: Long): ChapterRevisionDataClass? =
         transaction {
             val candidate =
                 ChapterRevisionTable
@@ -2190,9 +2165,9 @@ object ChapterRevision {
      * touched and the row is fenced on both its state and its active marker. A revision that turned
      * out to be active is returned to the retention window instead of being deleted.
      */
-    fun authorizePruneDeletion(
+    override fun authorizePruneDeletion(
         id: Int,
-        now: Long = Instant.now().epochSecond,
+        now: Long,
     ): Boolean =
         transaction {
             val revision =
@@ -2237,9 +2212,9 @@ object ChapterRevision {
      * The remote absence check is made due immediately, so the worker claims it with a proper lease
      * instead of the deletion report being trusted as confirmation.
      */
-    fun markRemoteDeletePending(
+    override fun markRemoteDeletePending(
         id: Int,
-        now: Long = Instant.now().epochSecond,
+        now: Long,
     ): Boolean =
         guardedRetentionUpdate(id, listOf(ChapterRetentionState.DELETING)) {
             it[retentionState] = ChapterRetentionState.REMOTE_DELETE_PENDING.name
@@ -2253,11 +2228,11 @@ object ChapterRevision {
      * Records that a prune attempt could not remove the payload and moves the row to the back of the
      * queue, so a payload that cannot be deleted right now never blocks the rows behind it.
      */
-    fun deferPruneFailure(
+    override fun deferPruneFailure(
         id: Int,
         error: String,
         retryIntervalSeconds: Long,
-        now: Long = Instant.now().epochSecond,
+        now: Long,
     ): Boolean =
         transaction {
             val latestQueuedAt =
@@ -2296,9 +2271,9 @@ object ChapterRevision {
      * This is irreversible: a pruned payload only comes back by acquiring the revision again. The
      * sidecar manifest and every recorded path/hash/size stay in place as the audit record.
      */
-    fun markPruned(
+    override fun markPruned(
         id: Int,
-        now: Long = Instant.now().epochSecond,
+        now: Long,
     ): Boolean =
         guardedRetentionUpdate(id, listOf(ChapterRetentionState.REMOTE_DELETE_PENDING)) {
             it[retentionState] = ChapterRetentionState.PRUNED.name
@@ -2309,10 +2284,10 @@ object ChapterRevision {
         }
 
     /** Records a genuine pruning failure that only an explicit retry requeues. */
-    fun markPruneFailed(
+    override fun markPruneFailed(
         id: Int,
         error: String,
-        now: Long = Instant.now().epochSecond,
+        now: Long,
     ): Boolean =
         guardedRetentionUpdate(
             id,
@@ -2328,11 +2303,11 @@ object ChapterRevision {
      * Records a retryable absence outcome: the payload is gone locally, but remote storage either
      * still lists it or could not be asked yet, so the revision stays REMOTE_DELETE_PENDING.
      */
-    fun markRetentionVerificationPending(
+    override fun markRetentionVerificationPending(
         id: Int,
         reason: String,
         nextVerificationAt: Long?,
-        now: Long = Instant.now().epochSecond,
+        now: Long,
     ): Boolean =
         guardedRetentionUpdate(id, listOf(ChapterRetentionState.REMOTE_DELETE_PENDING)) {
             it[retentionLastError] = reason.take(MAX_ERROR_LENGTH)
@@ -2348,8 +2323,8 @@ object ChapterRevision {
      * cover the worst case runtime of one check - its command timeout plus the termination grace -
      * and not merely the retry cadence.
      */
-    fun claimNextDueRetentionVerification(
-        now: Long = Instant.now().epochSecond,
+    override fun claimNextDueRetentionVerification(
+        now: Long,
         leaseSeconds: Long,
     ): ChapterRevisionDataClass? =
         transaction {
@@ -2391,7 +2366,7 @@ object ChapterRevision {
      * sleep until then instead of polling. A row that is claimable now makes this return `now`, and a
      * row without any persisted due time is deliberately not claimable and contributes nothing.
      */
-    fun nextRetentionDueAt(now: Long = Instant.now().epochSecond): Long? =
+    override fun nextRetentionDueAt(now: Long): Long? =
         transaction {
             val claimableNow =
                 ChapterRevisionTable
@@ -2447,7 +2422,7 @@ object ChapterRevision {
      * stopped before the first check. Startup has to make such rows due instead of leaving them
      * unverifiable, so configuring a remote later confirms them without any other intervention.
      */
-    fun schedulePendingRetentionVerifications(now: Long = Instant.now().epochSecond): Int =
+    override fun schedulePendingRetentionVerifications(now: Long): Int =
         transaction {
             ChapterRevisionTable.update({
                 retentionPendingVerificationCondition() and
@@ -2459,7 +2434,7 @@ object ChapterRevision {
         }
 
     /** Recovers every prune claim a shutdown left in flight, preserving the attempt count. */
-    fun recoverInterruptedPruning(now: Long = Instant.now().epochSecond): Int =
+    override fun recoverInterruptedPruning(now: Long): Int =
         transaction {
             ChapterRevisionTable.update({
                 ChapterRevisionTable.retentionState inList retentionInFlightStates.map { it.name }

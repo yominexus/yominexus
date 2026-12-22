@@ -20,10 +20,10 @@ import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
 import suwayomi.tachidesk.manga.model.dataclass.ChapterPublicationEventDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDataClass
 import suwayomi.tachidesk.manga.model.table.ChapterPublicationEventTable
 import suwayomi.tachidesk.manga.model.table.toDataClass
-import java.time.Instant
+import yominexus.core.ChapterPublicationEvents
+import yominexus.core.ChapterRevisionDataClass
 import java.util.concurrent.CopyOnWriteArrayList
 
 private val logger = KotlinLogging.logger {}
@@ -105,7 +105,7 @@ object ChapterRevisionPublicationListenerRegistry {
  * registered listener accepted the event, which keeps a broken or absent listener from either rolling
  * back a publication or silently dropping the notification.
  */
-object ChapterRevisionPublicationEvents {
+object ChapterRevisionPublicationEvents : ChapterPublicationEvents {
     private const val SCHEMA_VERSION = 1
     private const val EVENT_TYPE_PUBLISHED = "CHAPTER_REVISION_PUBLISHED"
     private const val MAX_ERROR_LENGTH = 4096
@@ -113,10 +113,10 @@ object ChapterRevisionPublicationEvents {
     private val json = Json { encodeDefaults = true }
 
     /** Records the publication event inside the caller's publication transaction. */
-    fun recordPublished(
+    override fun recordPublished(
         revision: ChapterRevisionDataClass,
         replacedActiveCbzPath: String?,
-        now: Long = Instant.now().epochSecond,
+        now: Long,
     ): Int {
         val activeCbzPath = revision.activeCbzPath ?: throw IllegalStateException("revision ${revision.id} has no active copy")
         val activeCbzHash = revision.activeCbzHash ?: throw IllegalStateException("revision ${revision.id} has no active copy hash")
@@ -159,7 +159,7 @@ object ChapterRevisionPublicationEvents {
     }
 
     /** True while at least one event has not been delivered yet. */
-    fun hasPending(): Boolean =
+    override fun hasPending(): Boolean =
         transaction {
             ChapterPublicationEventTable
                 .selectAll()
@@ -174,7 +174,7 @@ object ChapterRevisionPublicationEvents {
      * Returns true only when the event really was delivered, so the caller can distinguish "nothing
      * left to do" from "a listener failed and this has to be retried later".
      */
-    suspend fun deliverPending(now: Long = Instant.now().epochSecond): Boolean {
+    override suspend fun deliverPending(now: Long): Boolean {
         val pending = nextPending() ?: return false
 
         val event =

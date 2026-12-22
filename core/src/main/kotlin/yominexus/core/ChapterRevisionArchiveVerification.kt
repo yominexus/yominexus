@@ -1,4 +1,4 @@
-package suwayomi.tachidesk.manga.impl
+package yominexus.core
 
 /*
  * Copyright (C) Contributors to the Suwayomi project
@@ -19,20 +19,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDataClass
-import suwayomi.tachidesk.server.ApplicationDirs
-import suwayomi.tachidesk.server.serverConfig
-import uy.kohesive.injekt.injectLazy
-import yominexus.core.ArchiveCommitVerifier
-import yominexus.core.ArchiveVerification
-import yominexus.core.ChapterRevisionArchiveArtifact
-import yominexus.core.ChapterRevisionArchiveArtifacts
-import yominexus.core.ChapterRevisionStaging
-import yominexus.core.ProcessArchiveRemoteCommandRunner
-import yominexus.core.RcloneArchiveCommitVerifier
 import java.io.File
 import java.time.Instant
-import kotlin.time.Duration.Companion.seconds
 
 private val logger = KotlinLogging.logger {}
 
@@ -44,7 +32,7 @@ private val logger = KotlinLogging.logger {}
  * server instance could claim a row whose rclone command is still running, and a timeout could make
  * the row immediately due again.
  */
-internal fun verificationLeaseSeconds(
+fun verificationLeaseSeconds(
     retryIntervalSeconds: Long,
     commandTimeoutSeconds: Long,
 ): Long =
@@ -62,7 +50,7 @@ private const val MILLIS_PER_SECOND = 1_000L
  * A persisted due time that is corrupted or absurdly far in the future must never wrap into a tiny or
  * negative timeout, which would turn a sleep into a busy loop.
  */
-internal fun waitMillisUntil(
+fun waitMillisUntil(
     dueAt: Long,
     now: Long,
     minMillis: Long,
@@ -84,7 +72,7 @@ internal fun waitMillisUntil(
 private const val LEASE_SAFETY_MARGIN_SECONDS = 10L
 
 /** Deletes the downloaded pages and the locally built artifacts of one revision. */
-internal fun deleteLocalRevisionArtifacts(
+fun deleteLocalRevisionArtifacts(
     stagingRoot: File,
     revision: ChapterRevisionDataClass,
 ) {
@@ -100,6 +88,7 @@ internal fun deleteLocalRevisionArtifacts(
  * only a genuine mismatch or an unusable rclone invocation is recorded as `ARCHIVE_UNCONFIRMED`.
  */
 class ChapterRevisionArchiveVerificationProcessor(
+    private val store: ChapterRevisionStore,
     private val stagingRoot: () -> File,
     private val verifier: () -> ArchiveCommitVerifier,
     private val deleteLocalArtifacts: (File, ChapterRevisionDataClass) -> Unit = ::deleteLocalRevisionArtifacts,
@@ -110,7 +99,7 @@ class ChapterRevisionArchiveVerificationProcessor(
         val artifact = artifactOf(claimed)
         if (artifact == null) {
             // a pending revision without recorded artifact identity can never be confirmed remotely
-            ChapterRevision.markArchiveUnconfirmed(claimed.id, "the archived artifacts are not recorded")
+            store.markArchiveUnconfirmed(claimed.id, "the archived artifacts are not recorded")
             return
         }
 
@@ -125,14 +114,14 @@ class ChapterRevisionArchiveVerificationProcessor(
 
         when (outcome) {
             is ArchiveVerification.Confirmed -> {
-                if (ChapterRevision.markRemoteConfirmed(claimed.id)) {
+                if (store.markRemoteConfirmed(claimed.id)) {
                     cleanupRevision(claimed)
 
                     // The first confirmed revision of a chapter becomes its active revision, which is
                     // what makes the chapter appear in the library without a manual decision. A later
                     // confirmed revision deliberately stays a reviewable candidate, so an update can
                     // never silently replace what is already published.
-                    if (ChapterRevision.activateIfFirstConfirmed(claimed.id)) {
+                    if (store.activateIfFirstConfirmed(claimed.id)) {
                         onActivated()
                     }
                 }
@@ -144,12 +133,12 @@ class ChapterRevisionArchiveVerificationProcessor(
             }
 
             is ArchiveVerification.Pending -> {
-                ChapterRevision.markVerificationPending(claimed.id, outcome.reason)
+                store.markVerificationPending(claimed.id, outcome.reason)
             }
 
             is ArchiveVerification.Unconfirmed -> {
                 logger.debug { "Chapter revision ${claimed.id} is unconfirmed: ${outcome.reason}" }
-                ChapterRevision.markArchiveUnconfirmed(claimed.id, outcome.reason)
+                store.markArchiveUnconfirmed(claimed.id, outcome.reason)
             }
         }
     }
@@ -166,7 +155,7 @@ class ChapterRevisionArchiveVerificationProcessor(
      * back of the queue so the confirmed revisions behind it are never starved.
      */
     fun cleanupPendingLocalArtifacts(): Boolean {
-        val pending = ChapterRevision.revisionsAwaitingCleanup(CLEANUP_BATCH)
+        val pending = store.revisionsAwaitingCleanup(CLEANUP_BATCH)
         if (pending.isEmpty()) {
             return false
         }
@@ -184,12 +173,12 @@ class ChapterRevisionArchiveVerificationProcessor(
         try {
             deleteLocalArtifacts(stagingRoot(), revision)
             // the pending-cleanup marker is cleared only after the local files really are gone
-            ChapterRevision.markCandidateCleanupComplete(revision.id)
+            store.markCandidateCleanupComplete(revision.id)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             logger.warn(e) { "Failed to clean up the local artifacts of confirmed revision ${revision.id}" }
-            ChapterRevision.deferCandidateCleanup(revision.id)
+            store.deferCandidateCleanup(revision.id)
             false
         }
 
@@ -227,6 +216,7 @@ class ChapterRevisionArchiveVerificationProcessor(
  * and a wake is only ever sent after the interesting transition has committed.
  */
 class ChapterRevisionArchiveVerificationLoop(
+    private val store: ChapterRevisionStore,
     private val processor: ChapterRevisionArchiveVerificationProcessor,
     private val enabled: () -> Boolean,
     private val retryIntervalSeconds: () -> Long,
@@ -271,12 +261,12 @@ class ChapterRevisionArchiveVerificationLoop(
      *
      * The next attempt is already scheduled by the claim, so a pending outcome can never spin.
      */
-    internal suspend fun drainOnceIfEnabled(): Boolean {
+    suspend fun drainOnceIfEnabled(): Boolean {
         if (!enabled()) {
             return false
         }
 
-        val claimed = ChapterRevision.claimNextDueVerification(now(), leaseSeconds()) ?: return false
+        val claimed = store.claimNextDueVerification(now(), leaseSeconds()) ?: return false
         try {
             processor.process(claimed)
         } catch (e: CancellationException) {
@@ -316,10 +306,10 @@ class ChapterRevisionArchiveVerificationLoop(
 
         val waitMillis =
             try {
-                val dueAt = ChapterRevision.nextVerificationDueAt(now())
+                val dueAt = store.nextVerificationDueAt(now())
                 when {
                     dueAt != null -> waitMillisUntil(dueAt, now(), MIN_WAIT_MILLIS)
-                    ChapterRevision.revisionsAwaitingCleanup(1).isNotEmpty() -> retryMillis()
+                    store.revisionsAwaitingCleanup(1).isNotEmpty() -> retryMillis()
                     else -> null
                 }
             } catch (e: CancellationException) {
@@ -342,60 +332,4 @@ class ChapterRevisionArchiveVerificationLoop(
         /** Bounded below so a due-but-unclaimable revision can never spin the loop. */
         const val MIN_WAIT_MILLIS = 1_000L
     }
-}
-
-/**
- * Single, global remote durability verification worker.
- *
- * It is only active when an rclone remote is configured. Without one, revisions legitimately stay
- * `REMOTE_PENDING` and no external process is ever spawned.
- */
-object ChapterRevisionArchiveVerificationExecutor {
-    private val applicationDirs: ApplicationDirs by injectLazy()
-
-    private val loop by lazy {
-        ChapterRevisionArchiveVerificationLoop(
-            processor =
-                ChapterRevisionArchiveVerificationProcessor(
-                    stagingRoot = { File(applicationDirs.archiveStagingRoot) },
-                    verifier = { configuredVerifier() },
-                    onActivated = { ChapterRevisionPublicationExecutor.notifyWorkAvailable() },
-                ),
-            enabled = { serverConfig.archiveRcloneRemote.value.isNotBlank() },
-            retryIntervalSeconds = { serverConfig.archiveVerificationRetrySeconds.value.toLong() },
-            leaseSeconds = {
-                verificationLeaseSeconds(
-                    retryIntervalSeconds = serverConfig.archiveVerificationRetrySeconds.value.toLong(),
-                    commandTimeoutSeconds = serverConfig.archiveVerificationTimeoutSeconds.value.toLong(),
-                )
-            },
-        )
-    }
-
-    private fun configuredVerifier(): ArchiveCommitVerifier {
-        val remote = serverConfig.archiveRcloneRemote.value
-        if (remote.isBlank()) {
-            return ArchiveCommitVerifier.NOT_CONFIGURED
-        }
-
-        return RcloneArchiveCommitVerifier(
-            executable = serverConfig.archiveRcloneExecutable.value,
-            remoteRoot = remote,
-            timeout = serverConfig.archiveVerificationTimeoutSeconds.value.seconds,
-        )
-    }
-
-    fun start() = loop.start()
-
-    fun stop() = loop.stop()
-
-    fun notifyWorkAvailable() = loop.notifyWorkAvailable()
-
-    /**
-     * Called when the remote verification configuration changed.
-     *
-     * The verifier is inert while no remote is configured; waking it lets it claim the revisions that
-     * were already due, without a restart.
-     */
-    fun configurationChanged() = loop.notifyWorkAvailable()
 }

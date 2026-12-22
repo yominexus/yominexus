@@ -33,13 +33,13 @@ import suwayomi.tachidesk.manga.model.dataclass.ChapterIntegrityAuditProgress
 import suwayomi.tachidesk.manga.model.dataclass.ChapterIntegrityAuditScheduleDataClass
 import suwayomi.tachidesk.manga.model.dataclass.ChapterIntegrityAuditSessionDataClass
 import suwayomi.tachidesk.manga.model.dataclass.ChapterIntegrityAuditSessionState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionIntegrityState
 import suwayomi.tachidesk.manga.model.table.ChapterIntegrityAuditItemTable
 import suwayomi.tachidesk.manga.model.table.ChapterIntegrityAuditScheduleTable
 import suwayomi.tachidesk.manga.model.table.ChapterIntegrityAuditSessionTable
 import suwayomi.tachidesk.manga.model.table.MangaTable
 import suwayomi.tachidesk.manga.model.table.toDataClass
 import suwayomi.tachidesk.server.serverConfig
+import yominexus.core.ChapterRevisionIntegrityState
 import yominexus.core.saturatingEpochAdd
 import java.time.Instant
 

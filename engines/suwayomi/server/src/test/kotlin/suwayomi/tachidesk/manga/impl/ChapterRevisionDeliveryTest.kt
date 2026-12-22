@@ -24,11 +24,6 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import suwayomi.tachidesk.graphql.types.ChapterRevisionType
-import suwayomi.tachidesk.manga.model.dataclass.ChapterArchiveState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRetentionState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDisposition
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionIntegrityState
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionTable
 import suwayomi.tachidesk.server.ApplicationDirs
 import suwayomi.tachidesk.test.ApplicationTest
@@ -38,7 +33,12 @@ import uy.kohesive.injekt.api.get
 import yominexus.core.ArchiveRemoteCommandResult
 import yominexus.core.ArchiveRemoteCommandRunner
 import yominexus.core.ArchiveSignedUrlExpiry
+import yominexus.core.ChapterArchiveState
+import yominexus.core.ChapterRetentionState
 import yominexus.core.ChapterRevisionArchiveArtifacts
+import yominexus.core.ChapterRevisionDataClass
+import yominexus.core.ChapterRevisionDisposition
+import yominexus.core.ChapterRevisionIntegrityState
 import java.io.File
 import java.security.MessageDigest
 import java.time.Instant

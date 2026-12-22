@@ -15,8 +15,8 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import suwayomi.tachidesk.manga.model.dataclass.ChapterIntegrityAuditItemState
 import suwayomi.tachidesk.manga.model.dataclass.ChapterIntegrityAuditSessionState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionIntegrityState
 import suwayomi.tachidesk.server.database.migration.M0079_ChapterRevisionIntegrityAudit
+import yominexus.core.ChapterRevisionIntegrityState
 import java.sql.Connection
 import java.sql.DriverManager
 

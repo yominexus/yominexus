@@ -20,15 +20,15 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import suwayomi.tachidesk.graphql.queries.ChapterRevisionQuery
 import suwayomi.tachidesk.graphql.server.primitives.Cursor
-import suwayomi.tachidesk.manga.model.dataclass.ChapterAcquisitionState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterArchiveState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDisposition
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionComparisonPageTable
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionComparisonTable
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionTable
 import suwayomi.tachidesk.test.ApplicationTest
 import suwayomi.tachidesk.test.clearTables
+import yominexus.core.ChapterAcquisitionState
+import yominexus.core.ChapterArchiveState
 import yominexus.core.ChapterRevisionComparisonState
+import yominexus.core.ChapterRevisionDisposition
 import yominexus.core.ChapterRevisionPageAlignmentState
 import yominexus.core.ChapterVisualAnalysisState
 

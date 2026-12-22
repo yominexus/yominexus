@@ -1,4 +1,4 @@
-package suwayomi.tachidesk.manga.impl
+package yominexus.core
 
 /*
  * Copyright (C) Contributors to the Suwayomi project
@@ -9,13 +9,6 @@ package suwayomi.tachidesk.manga.impl
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDataClass
-import suwayomi.tachidesk.server.ApplicationDirs
-import uy.kohesive.injekt.injectLazy
-import yominexus.core.ChapterRevisionArchiveArtifacts
-import yominexus.core.ChapterRevisionLibrary
-import yominexus.core.ChapterRevisionStaging
-import yominexus.core.ChapterRevisionWorkerLoop
 import java.io.File
 import java.io.IOException
 import java.time.Instant
@@ -29,7 +22,7 @@ private val logger = KotlinLogging.logger {}
  * increments for every attempt. A stale worker can therefore only ever delete or move a file it
  * wrote itself, never the temporary file a newer attempt of the same chapter identity is using.
  */
-internal fun publicationTemporaryFile(
+fun publicationTemporaryFile(
     destination: File,
     revision: ChapterRevisionDataClass,
 ): File =
@@ -56,6 +49,8 @@ class ChapterRevisionPublicationConflictException(
  * consumes it.
  */
 class ChapterRevisionPublicationProcessor(
+    private val store: ChapterRevisionStore,
+    private val events: ChapterPublicationEvents,
     private val archiveRoot: () -> File,
     /**
      * Called after a publication committed, outside any transaction.
@@ -73,13 +68,13 @@ class ChapterRevisionPublicationProcessor(
             if (publish(claimed, now)) {
                 onPublished(claimed)
                 // delivery happens strictly after the publication transaction committed
-                ChapterRevisionPublicationEvents.deliverPending(now)
+                events.deliverPending(now)
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             logger.warn(e) { "Failed to publish chapter revision ${claimed.id}" }
-            ChapterRevision.markPublicationFailed(claimed.id, e.message ?: e.javaClass.simpleName, now)
+            store.markPublicationFailed(claimed.id, e.message ?: e.javaClass.simpleName, now)
         }
     }
 
@@ -89,14 +84,14 @@ class ChapterRevisionPublicationProcessor(
     ): Boolean {
         if (!claimed.isActiveRevision) {
             // a revision that stopped being the active one must never become visible
-            return ChapterRevision.releasePublicationClaim(claimed.id, now)
+            return store.releasePublicationClaim(claimed.id, now)
         }
 
         val mangaId = claimed.mangaId
         val expectedHash = claimed.archiveCbzHash
         val expectedSize = claimed.archiveCbzSize
         if (mangaId == null || expectedHash == null || expectedSize == null) {
-            ChapterRevision.markPublicationFailed(
+            store.markPublicationFailed(
                 claimed.id,
                 "the archived artifacts of the active revision are not recorded",
                 now,
@@ -123,7 +118,7 @@ class ChapterRevisionPublicationProcessor(
             }
 
             val published =
-                ChapterRevision.publishActiveCopy(
+                store.publishActiveCopy(
                     id = claimed.id,
                     relativeActivePath = relativeActivePath,
                     now = now,
@@ -132,13 +127,13 @@ class ChapterRevisionPublicationProcessor(
                         ChapterRevisionArchiveArtifacts.digestOf(destination)
                     },
                     onPublished = { revision, replacedActiveCbzPath ->
-                        ChapterRevisionPublicationEvents.recordPublished(revision, replacedActiveCbzPath, now)
+                        events.recordPublished(revision, replacedActiveCbzPath, now)
                     },
                 )
 
             if (!published) {
                 // fenced out: this revision is no longer the active one, so the claim is released
-                return ChapterRevision.releasePublicationClaim(claimed.id, now)
+                return store.releasePublicationClaim(claimed.id, now)
             }
 
             return true
@@ -168,19 +163,21 @@ class ChapterRevisionPublicationProcessor(
  * bounded interval, because a listener that was down has no other way to make its retry happen.
  */
 class ChapterRevisionPublicationLoop(
+    private val store: ChapterRevisionStore,
+    private val events: ChapterPublicationEvents,
     private val processor: ChapterRevisionPublicationProcessor,
 ) {
     private val worker =
         ChapterRevisionWorkerLoop(
             workerName = "chapter revision publication",
             beforeFirstDrain = {
-                ChapterRevision.recoverInterruptedPublications()
+                store.recoverInterruptedPublications()
                 // remote confirmation and activation are two commits, so a crash between them would
                 // otherwise leave a confirmed candidate invisible forever; repair that here, before
                 // the first drain, so the loop immediately publishes whatever it activates
-                ChapterRevision.reconcileConfirmedActivations()
+                store.reconcileConfirmedActivations()
             },
-            idleTimeoutMillis = { if (ChapterRevisionPublicationEvents.hasPending()) EVENT_RETRY_MILLIS else null },
+            idleTimeoutMillis = { if (events.hasPending()) EVENT_RETRY_MILLIS else null },
             drainOnce = { drainOnce() },
         )
 
@@ -191,8 +188,8 @@ class ChapterRevisionPublicationLoop(
     fun notifyWorkAvailable() = worker.notifyWorkAvailable()
 
     /** Publishes one revision, or delivers one pending event; false when there is nothing to do. */
-    internal suspend fun drainOnce(): Boolean {
-        val claimed = ChapterRevision.claimNextPublication()
+    suspend fun drainOnce(): Boolean {
+        val claimed = store.claimNextPublication()
         if (claimed != null) {
             try {
                 processor.process(claimed)
@@ -205,53 +202,11 @@ class ChapterRevisionPublicationLoop(
             return true
         }
 
-        return ChapterRevisionPublicationEvents.deliverPending()
+        return events.deliverPending()
     }
 
     private companion object {
         /** Bounded so a listener that keeps failing is retried without spinning the worker. */
         const val EVENT_RETRY_MILLIS = 60_000L
-    }
-}
-
-/**
- * Single, global active-library publication worker.
- *
- * It is deliberately separate from the archive commit and the remote verifier: publication only
- * reacts to an already confirmed revision, and a failure here never changes how a chapter was
- * acquired or archived.
- */
-object ChapterRevisionPublicationExecutor {
-    private val applicationDirs: ApplicationDirs by injectLazy()
-
-    private val loop by lazy {
-        ChapterRevisionPublicationLoop(
-            ChapterRevisionPublicationProcessor(
-                archiveRoot = { File(applicationDirs.archiveRoot) },
-                onPublished = { revision -> ChapterRevisionRetentionExecutor.requestIdentity(revision.chapterKey) },
-            ),
-        )
-    }
-
-    fun start() = loop.start()
-
-    fun stop() = loop.stop()
-
-    fun notifyWorkAvailable() = loop.notifyWorkAvailable()
-
-    /**
-     * Requeues revisions whose publication failed, preserving their attempt count.
-     *
-     * The published copy is left alone on purpose: it is still the active content of that chapter, and
-     * the retry replaces it atomically once the new revision can be written.
-     */
-    fun retry(ids: List<Int>): List<ChapterRevisionDataClass> {
-        val retried = ChapterRevision.retryPublications(ids)
-        if (retried.isEmpty()) {
-            return emptyList()
-        }
-
-        notifyWorkAvailable()
-        return retried
     }
 }

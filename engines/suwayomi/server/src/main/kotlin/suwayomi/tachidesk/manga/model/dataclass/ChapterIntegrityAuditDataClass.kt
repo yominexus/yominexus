@@ -1,5 +1,7 @@
 package suwayomi.tachidesk.manga.model.dataclass
 
+import yominexus.core.ChapterRevisionIntegrityState
+
 /*
  * Copyright (C) Contributors to the Suwayomi project
  *
@@ -77,37 +79,6 @@ enum class ChapterIntegrityAuditItemState {
         get() = !isClaimable && this != CHECKING
 
     /** True when the check concluded that the archived payload is not what the archive recorded. */
-    val isFinding: Boolean
-        get() = this == MISSING || this == CORRUPT
-}
-
-/**
- * Integrity of the archived payload of one revision, as established by an integrity audit.
- *
- * This is a dimension of its own, deliberately independent from [ChapterArchiveState]. An audit never
- * downgrades a revision's durability and never deletes anything: it only records what a later direct
- * check of the remote actually saw. A revision that is [REMOTE_CONFIRMED] and later reported [MISSING]
- * was durably archived once - the payload is simply not there any more - and both facts have to stay
- * readable at the same time.
- *
- * [NEVER_AUDITED] is the state every revision starts in, including every revision that existed before
- * audits did: nothing is backfilled, so "never audited" is a durable audit fact of its own and is
- * never confused with a check that is still owed.
- */
-enum class ChapterRevisionIntegrityState {
-    NEVER_AUDITED,
-    VERIFIED,
-    MISSING,
-    CORRUPT,
-    AUDIT_FAILED,
-    ;
-
-    /**
-     * True when the last completed check found the archived payload unusable.
-     *
-     * A revision carrying a finding must not be offered as something that can be made visible again,
-     * because the bytes such an action would need are known to be missing or wrong.
-     */
     val isFinding: Boolean
         get() = this == MISSING || this == CORRUPT
 }

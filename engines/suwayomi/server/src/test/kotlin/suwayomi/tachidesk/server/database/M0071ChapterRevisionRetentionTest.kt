@@ -17,7 +17,6 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRetentionState
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionTable
 import suwayomi.tachidesk.server.database.migration.M0067_ChapterRevision
 import suwayomi.tachidesk.server.database.migration.M0068_ChapterRevisionArchive
@@ -25,6 +24,7 @@ import suwayomi.tachidesk.server.database.migration.M0069_ChapterRevisionArchive
 import suwayomi.tachidesk.server.database.migration.M0070_ChapterRevisionPublication
 import suwayomi.tachidesk.server.database.migration.M0071_ChapterRevisionRetention
 import suwayomi.tachidesk.test.ApplicationTest
+import yominexus.core.ChapterRetentionState
 import java.util.UUID
 
 class M0071ChapterRevisionRetentionTest : ApplicationTest() {

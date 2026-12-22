@@ -31,22 +31,24 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
-import suwayomi.tachidesk.manga.model.dataclass.ChapterAcquisitionState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterArchiveState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDisposition
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionComparisonPageTable
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionComparisonTable
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionTable
 import suwayomi.tachidesk.manga.model.table.toDataClass
 import suwayomi.tachidesk.test.ApplicationTest
 import suwayomi.tachidesk.test.clearTables
+import yominexus.core.ChapterAcquisitionState
+import yominexus.core.ChapterArchiveState
 import yominexus.core.ChapterRevisionArchiveArtifacts
 import yominexus.core.ChapterRevisionArchiveManifest
 import yominexus.core.ChapterRevisionArchiveManifestCodec
 import yominexus.core.ChapterRevisionArchiveManifestVisualAnalysis
 import yominexus.core.ChapterRevisionCbz
+import yominexus.core.ChapterRevisionClassificationOutcome
 import yominexus.core.ChapterRevisionComparisonState
+import yominexus.core.ChapterRevisionDataClass
 import yominexus.core.ChapterRevisionDiscoveryReason
+import yominexus.core.ChapterRevisionDisposition
 import yominexus.core.ChapterRevisionMetadataField
 import yominexus.core.ChapterRevisionPageAccessException
 import yominexus.core.ChapterRevisionPageAlignmentState
@@ -57,6 +59,7 @@ import yominexus.core.ChapterRevisionThumbnails
 import yominexus.core.ChapterRevisionVisualComparison
 import yominexus.core.ChapterVisualAnalysisFailure
 import yominexus.core.ChapterVisualAnalysisState
+import yominexus.core.visualAnalysisOf
 import java.awt.image.BufferedImage
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -206,7 +209,7 @@ class ChapterRevisionVisualAnalysisTest : ApplicationTest() {
         }.value
 
     private fun processor(
-        baselineLookup: (Int) -> suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionDataClass? =
+        baselineLookup: (Int) -> ChapterRevisionDataClass? =
             { ChapterRevision.getRevision(it) },
         autoDismiss: Boolean = false,
         maxAttempts: Int = 3,
@@ -335,7 +338,7 @@ class ChapterRevisionVisualAnalysisTest : ApplicationTest() {
         val completion = ChapterRevision.markCompleteAndClassify(candidate, 1, "candidate-hash", "path", now = 50)
 
         assertNotNull(completion)
-        assertEquals(ChapterRevision.ChapterRevisionClassificationOutcome.CONTINUE, completion!!.outcome)
+        assertEquals(ChapterRevisionClassificationOutcome.CONTINUE, completion!!.outcome)
         assertEquals(ChapterRevisionComparisonState.CONTENT_CHANGED, completion.revision.comparisonState)
         assertEquals(ChapterVisualAnalysisState.QUEUED, completion.revision.visualAnalysisState)
         assertEquals(baseline, completion.revision.comparisonBaselineRevisionId)
@@ -1145,7 +1148,7 @@ class ChapterRevisionVisualAnalysisTest : ApplicationTest() {
         // ... but the terminal audit still says the analysis ran and how it ended, which is the only
         // way a re-read archive can tell "owed nothing" apart from "compared and failed"
         val audit =
-            ChapterRevisionArchiveVisuals.analysisOf(
+            visualAnalysisOf(
                 state = ChapterVisualAnalysisState.FAILED,
                 attempts = 2,
                 completedAt = 9,
@@ -1404,7 +1407,7 @@ class ChapterRevisionVisualAnalysisTest : ApplicationTest() {
 
         val stored = claimed(failed)
         val analysis =
-            ChapterRevisionArchiveVisuals.analysisOf(
+            visualAnalysisOf(
                 state = stored.visualAnalysisState,
                 attempts = stored.visualAnalysisAttempts,
                 completedAt = stored.visualAnalysisCompletedAt,
@@ -1419,7 +1422,7 @@ class ChapterRevisionVisualAnalysisTest : ApplicationTest() {
 
         // a not-required analysis is a different fact from a failed one, and stays legible
         val unnecessary =
-            ChapterRevisionArchiveVisuals.analysisOf(
+            visualAnalysisOf(
                 state = ChapterVisualAnalysisState.NOT_REQUIRED,
                 attempts = 0,
                 completedAt = 12L,
@@ -1450,7 +1453,7 @@ class ChapterRevisionVisualAnalysisTest : ApplicationTest() {
                 scanlator = null,
                 memo = kotlinx.serialization.json.JsonObject(emptyMap()),
                 visualAnalysis =
-                    ChapterRevisionArchiveVisuals.analysisOf(
+                    visualAnalysisOf(
                         state = ChapterVisualAnalysisState.FAILED,
                         attempts = 3,
                         completedAt = 77L,
