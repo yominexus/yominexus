@@ -27,9 +27,10 @@ enum class WebUIFlavor(
 ) {
     WEBUI(
         "WebUI",
-        "https://github.com/IMXEren/Suwayomi-WebUI",
-        "https://raw.githubusercontent.com/IMXEren/Suwayomi-WebUI/main/versionToServerVersionMapping.json",
-        "https://api.github.com/repos/IMXEren/Suwayomi-WebUI/releases?per_page=1",
+        // only shipped with the server, never downloaded
+        "https://github.com/yominexus/yominexus",
+        "",
+        "",
         "Suwayomi-WebUI",
     ),
 

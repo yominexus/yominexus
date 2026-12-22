@@ -356,10 +356,9 @@ object WebInterfaceManager {
                 checkForUpdate(flavor)
             }
 
-            // check if the bundled webUI version is a newer version than the current used version
-            // this could be the case in case no compatible webUI version is available and a newer server version was installed
+            // the default webUI always has to match the version bundled with the server
             val shouldUpdateToBundledVersion =
-                flavor.isDefault() && extractVersion(getLocalVersion()) < extractVersion(BuildConfig.WEBUI_TAG)
+                flavor.isDefault() && getLocalVersion() != BuildConfig.WEBUI_TAG
             if (shouldUpdateToBundledVersion) {
                 log.debug { "update to bundled version \"${BuildConfig.WEBUI_TAG}\"" }
 
@@ -440,16 +439,9 @@ object WebInterfaceManager {
         }
     }
 
-    private suspend fun setupBundledWebUI() {
-        try {
-            extractBundledWebUI()
-            updateServedWebUIInfo(WebUIFlavor.default)
-            return
-        } catch (e: BundledWebUIMissing) {
-            logger.warn(e) { "setupBundledWebUI: fallback to downloading the version of the bundled webUI" }
-        }
-
-        downloadVersion(WebUIFlavor.default, BuildConfig.WEBUI_TAG)
+    private fun setupBundledWebUI() {
+        extractBundledWebUI()
+        updateServedWebUIInfo(WebUIFlavor.default)
     }
 
     private fun extractBundledWebUI() {
@@ -521,6 +513,11 @@ object WebInterfaceManager {
     ): Boolean {
         if (!doesLocalWebUIExist(path)) {
             return false
+        }
+
+        // the default webUI is only shipped with the server, there is no release to verify it against
+        if (flavor.isDefault()) {
+            return File("$path/index.html").exists()
         }
 
         val log =
@@ -642,8 +639,8 @@ object WebInterfaceManager {
         }
 
     private suspend fun getLatestCompatibleVersion(flavor: WebUIFlavor): String {
-        if (serverConfig.webUIChannel.value == WebUIChannel.BUNDLED) {
-            logger.debug { "getLatestCompatibleVersion: Channel is \"${WebUIChannel.BUNDLED}\", do not check for update" }
+        if (flavor.isDefault() || serverConfig.webUIChannel.value == WebUIChannel.BUNDLED) {
+            logger.debug { "getLatestCompatibleVersion: Using the bundled version, do not check for update" }
             return BuildConfig.WEBUI_TAG
         }
 
@@ -690,9 +687,7 @@ object WebInterfaceManager {
                 webUIVersion = fetchPreviewVersion(flavor)
             }
 
-            val isNewerThanBundled =
-                !flavor.isDefault() || extractVersion(webUIVersion) >= extractVersion(BuildConfig.WEBUI_TAG)
-            val isCompatibleVersion = minServerVersionNumber <= currentServerVersionNumber && isNewerThanBundled
+            val isCompatibleVersion = minServerVersionNumber <= currentServerVersionNumber
             if (isCompatibleVersion) {
                 return webUIVersion
             }
@@ -738,6 +733,12 @@ object WebInterfaceManager {
         emitStatus(version, DOWNLOADING, 0, immediate = true)
 
         try {
+            if (flavor.isDefault()) {
+                setupBundledWebUI()
+                emitStatus(version, FINISHED, 100, immediate = true)
+                return
+            }
+
             val webUIZip = "${flavor.baseFileName}-$version.zip"
             val webUIZipPath = "$tmpDir/$webUIZip"
             val webUIZipURL = "${getDownloadUrlFor(flavor, version)}/$webUIZip"
@@ -845,8 +846,13 @@ object WebInterfaceManager {
         flavor: WebUIFlavor,
         currentVersion: String = getLocalVersion(),
         raiseError: Boolean = false,
-    ): Pair<String, Boolean> =
-        try {
+    ): Pair<String, Boolean> {
+        // a custom webUI is managed by the user and has no release to check
+        if (flavor == WebUIFlavor.CUSTOM) {
+            return Pair(currentVersion, false)
+        }
+
+        return try {
             val isServedWebUIForCurrentFlavor = flavor.uiName == getServedWebUIFlavor().uiName
             val latestCompatibleVersion = getLatestCompatibleVersion(flavor)
             val isVersionUpdateAvailable = latestCompatibleVersion != currentVersion
@@ -862,4 +868,5 @@ object WebInterfaceManager {
 
             Pair("", false)
         }
+    }
 }
