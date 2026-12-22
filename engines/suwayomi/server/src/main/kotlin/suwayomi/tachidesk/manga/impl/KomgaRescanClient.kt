@@ -42,17 +42,6 @@ private const val MIN_SUBSTRING_REDACTABLE_LENGTH = 3
 private val WHITESPACE = Regex("\\s+")
 
 /**
- * Raised by the built-in publication listener while Komga is not usable.
- *
- * Publication must not be rolled back by a listener, so the outbox records this failure verbatim and
- * retries later. The message therefore stays bounded and never contains the configured base URL,
- * library id or API key - only what is missing.
- */
-internal class KomgaNotConfiguredException(
-    message: String,
-) : Exception(message)
-
-/**
  * The configured Komga target, already validated.
  *
  * [request] carries everything a scan needs plus the values that must never be echoed back, so a

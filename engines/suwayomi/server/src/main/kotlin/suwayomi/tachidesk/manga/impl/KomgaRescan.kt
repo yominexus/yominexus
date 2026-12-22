@@ -21,8 +21,7 @@ private val logger = KotlinLogging.logger {}
  *
  * It deliberately performs no HTTP: a publication only records a coalesced rescan intent and wakes
  * the Komga worker, so publication latency never depends on Komga being reachable. While Komga is not
- * usable the listener fails the delivery, which keeps the publication event durable and pending
- * instead of losing it - the event is retried once Komga is configured.
+ * usable there is nothing to record: configuring it requests a scan of the whole library anyway.
  */
 internal class KomgaRescanPublicationListener(
     private val configuration: () -> KomgaRescanConfiguration,
@@ -33,7 +32,7 @@ internal class KomgaRescanPublicationListener(
     override suspend fun onPublished(event: ChapterPublicationEvent) {
         when (val target = configuration()) {
             is KomgaRescanConfiguration.Invalid -> {
-                throw KomgaNotConfiguredException(target.reason)
+                logger.debug { "No Komga rescan requested: ${target.reason}" }
             }
 
             is KomgaRescanConfiguration.Valid -> {

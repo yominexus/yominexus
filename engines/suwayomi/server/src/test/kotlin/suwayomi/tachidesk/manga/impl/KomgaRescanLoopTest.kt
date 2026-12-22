@@ -98,18 +98,16 @@ class KomgaRescanLoopTest : ApplicationTest() {
         }
 
     @Test
-    fun `the publication listener fails delivery while Komga is unusable so the event stays pending`() {
+    fun `the publication listener records nothing while Komga is unusable`() {
         val listener =
             KomgaRescanPublicationListener(
                 configuration = { KomgaRescanConfiguration.Invalid("no Komga base URL is configured") },
                 debounceSeconds = { 15 },
                 now = { 100 },
-                onIntentRecorded = { error("a listener that cannot deliver must not signal work") },
+                onIntentRecorded = { error("an unusable Komga must not signal work") },
             )
 
-        assertThrows(KomgaNotConfiguredException::class.java) {
-            runBlocking { listener.onPublished(event) }
-        }
+        runBlocking { listener.onPublished(event) }
         assertNull(KomgaScanIntent.current(), "nothing may be recorded while Komga is unusable")
     }
 
