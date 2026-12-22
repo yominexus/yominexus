@@ -1,0 +1,7 @@
+/build/
+/.pi/
+/.mise.local.toml
+/.env
+/.env.*
+!/.env.example
+/yominexus-conversation.md
