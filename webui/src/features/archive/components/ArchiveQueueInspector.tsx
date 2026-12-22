@@ -27,7 +27,7 @@ import type { GetArchiveQueueQuery, GetArchiveQueueQueryVariables } from '@/lib/
 import { LoadingPlaceholder } from '@/base/components/feedback/LoadingPlaceholder.tsx';
 import { EmptyViewAbsoluteCentered } from '@/base/components/feedback/EmptyViewAbsoluteCentered.tsx';
 import { getErrorMessage } from '@/lib/HelperFunctions.ts';
-import { makeToast } from '@/base/utils/Toast.ts';
+import { makeToast } from '@/base/notification/Notifications.ts';
 import {
     ARCHIVE_QUEUE_DIMENSION_STATES,
     ArchiveConstants,

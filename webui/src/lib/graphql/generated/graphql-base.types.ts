@@ -7,13 +7,9 @@ export type Scalars = {
     Boolean: { input: boolean; output: boolean };
     Int: { input: number; output: number };
     Float: { input: number; output: number };
-    /** A location in a connection that can be used for resuming pagination. */
     Cursor: { input: string; output: string };
-    /** An ISO-8601 encoded duration string */
     Duration: { input: string; output: string };
-    /** A 64-bit signed integer as a String */
     LongString: { input: string; output: string };
-    /** A file part in a multipart request */
     Upload: { input: unknown; output: unknown };
 };
 
@@ -23,6 +19,8 @@ export type AboutServerPayload = {
     buildType: Scalars['String']['output'];
     discord: Scalars['String']['output'];
     github: Scalars['String']['output'];
+    /** Unique identifier for this server instance */
+    instanceId: Scalars['String']['output'];
     name: Scalars['String']['output'];
     platformInfo: PlatformInfo;
     /** @deprecated The version includes the revision as the patch number */
@@ -236,6 +234,7 @@ export type AttachMangaToCanonicalWorkPayload = {
 };
 
 export enum AuthMode {
+    /** @deprecated Please switch to another AuthMode */
     BasicAuth = 'BASIC_AUTH',
     None = 'NONE',
     SimpleLogin = 'SIMPLE_LOGIN',
@@ -1789,6 +1788,8 @@ export type DownloadStatus = {
 export type DownloadType = {
     __typename?: 'DownloadType';
     chapter: ChapterType;
+    /** Error message from the last failed download attempt. Only set when state is ERROR. */
+    errorMessage?: Maybe<Scalars['String']['output']>;
     manga: MangaType;
     position: Scalars['Int']['output'];
     progress: Scalars['Float']['output'];
@@ -6409,6 +6410,7 @@ export enum WebUiChannel {
 
 export enum WebUiFlavor {
     Custom = 'CUSTOM',
+    Tsumiru = 'TSUMIRU',
     Vui = 'VUI',
     Webui = 'WEBUI',
 }

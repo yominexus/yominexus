@@ -31,7 +31,7 @@ import {
 } from '@/base/components/menu/Menu.utils.ts';
 import { defaultPromiseErrorHandler } from '@/lib/DefaultPromiseErrorHandler.ts';
 import { getErrorMessage } from '@/lib/HelperFunctions.ts';
-import { makeToast } from '@/base/utils/Toast.ts';
+import { makeToast } from '@/base/notification/Notifications.ts';
 import { Confirmation } from '@/base/AppAwaitableComponent.ts';
 import { requestManager } from '@/lib/requests/RequestManager.ts';
 import { TrackManga } from '@/features/tracker/components/TrackManga.tsx';

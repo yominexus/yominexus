@@ -15,6 +15,7 @@ import type {
     GlobalUpdateSkipEntriesSettings,
     MetadataServerSettings,
     ServerSettings,
+    UserSettings,
 } from '@/features/settings/Settings.types.ts';
 import { ImageProcessingTargetMode, ImageProcessingType } from '@/features/settings/Settings.types.ts';
 import { GridLayout } from '@/base/Base.types';
@@ -113,6 +114,7 @@ const AUTH_MODES_TO_TRANSLATION: { [mode in AuthMode]: SelectSettingValueDisplay
     [AuthMode.BasicAuth]: {
         text: msg`Basic Authentication`,
         description: msg`Your browser will prompt you to enter credentials with a dialog.`,
+        disclaimer: msg`This mode is deprecated and will be removed in the future`,
     },
     [AuthMode.SimpleLogin]: {
         text: msg`Simple Login`,
@@ -139,6 +141,11 @@ const WEB_UI_FLAVOR_TO_TRANSLATION: { [flavor in WebUiFlavor]: SelectSettingValu
     [WebUiFlavor.Vui]: {
         text: msg`VUI`,
         description: msg`A preview focused web frontend built with svelte`,
+        disclaimer: msg`After changing this setting go to the "About" page and check for a webUI update and install it`,
+    },
+    [WebUiFlavor.Tsumiru]: {
+        text: msg`Tsumiru`,
+        description: msg`Use the Tsumiru WebUI`,
         disclaimer: msg`After changing this setting go to the "About" page and check for a webUI update and install it`,
     },
     [WebUiFlavor.Custom]: {
@@ -318,7 +325,7 @@ export const IMAGE_PROCESSING_TYPE_TO_TRANSLATION: Record<ImageProcessingType, M
 
 export const IMAGE_PROCESSING_TYPE_TO_SETTING: Record<
     ImageProcessingType,
-    Extract<keyof ServerSettings, 'downloadConversions' | 'serveConversions'>
+    Extract<keyof ServerSettings, 'downloadConversions'> | Extract<keyof UserSettings, 'serveConversions'>
 > = {
     [ImageProcessingType.DOWNLOAD]: 'downloadConversions',
     [ImageProcessingType.SERVE]: 'serveConversions',

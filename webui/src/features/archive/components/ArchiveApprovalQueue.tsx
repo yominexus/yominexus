@@ -23,7 +23,7 @@ import type { GetArchiveApprovalBacklogQuery } from '@/lib/graphql/generated/gra
 import { LoadingPlaceholder } from '@/base/components/feedback/LoadingPlaceholder.tsx';
 import { EmptyViewAbsoluteCentered } from '@/base/components/feedback/EmptyViewAbsoluteCentered.tsx';
 import { getErrorMessage } from '@/lib/HelperFunctions.ts';
-import { makeToast } from '@/base/utils/Toast.ts';
+import { makeToast } from '@/base/notification/Notifications.ts';
 import { ArchiveConstants } from '@/features/archive/Archive.constants.ts';
 import { ArchiveStateUtil } from '@/features/archive/Archive.utils.ts';
 

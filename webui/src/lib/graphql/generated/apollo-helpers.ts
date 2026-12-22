@@ -4,6 +4,7 @@ export type AboutServerPayloadKeySpecifier = (
     | 'buildType'
     | 'discord'
     | 'github'
+    | 'instanceId'
     | 'name'
     | 'platformInfo'
     | 'revision'
@@ -15,6 +16,7 @@ export type AboutServerPayloadFieldPolicy = {
     buildType?: FieldPolicy<any> | FieldReadFunction<any>;
     discord?: FieldPolicy<any> | FieldReadFunction<any>;
     github?: FieldPolicy<any> | FieldReadFunction<any>;
+    instanceId?: FieldPolicy<any> | FieldReadFunction<any>;
     name?: FieldPolicy<any> | FieldReadFunction<any>;
     platformInfo?: FieldPolicy<any> | FieldReadFunction<any>;
     revision?: FieldPolicy<any> | FieldReadFunction<any>;
@@ -1589,6 +1591,7 @@ export type DownloadStatusFieldPolicy = {
 };
 export type DownloadTypeKeySpecifier = (
     | 'chapter'
+    | 'errorMessage'
     | 'manga'
     | 'position'
     | 'progress'
@@ -1598,6 +1601,7 @@ export type DownloadTypeKeySpecifier = (
 )[];
 export type DownloadTypeFieldPolicy = {
     chapter?: FieldPolicy<any> | FieldReadFunction<any>;
+    errorMessage?: FieldPolicy<any> | FieldReadFunction<any>;
     manga?: FieldPolicy<any> | FieldReadFunction<any>;
     position?: FieldPolicy<any> | FieldReadFunction<any>;
     progress?: FieldPolicy<any> | FieldReadFunction<any>;

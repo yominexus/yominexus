@@ -18,7 +18,7 @@ import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import { useLingui } from '@lingui/react/macro';
 import { Confirmation } from '@/base/AppAwaitableComponent.ts';
-import { makeToast } from '@/base/utils/Toast.ts';
+import { makeToast } from '@/base/notification/Notifications.ts';
 import { getErrorMessage } from '@/lib/HelperFunctions.ts';
 import { requestManager } from '@/lib/requests/RequestManager.ts';
 import type {

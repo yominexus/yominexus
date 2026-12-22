@@ -28,6 +28,7 @@ export type AutoBackupFlag = Pick<
     | 'autoBackupIncludeServerSettings'
     | 'autoBackupIncludeUserSettings'
     | 'autoBackupIncludeTracking'
+    | 'autoBackupIncludeUserSettings'
 >;
 
 export type AutoBackupFlagInclusionState = Record<keyof AutoBackupFlag, boolean>;
@@ -46,4 +47,5 @@ export type BackupSettingsType = Pick<
     | 'autoBackupIncludeServerSettings'
     | 'autoBackupIncludeUserSettings'
     | 'autoBackupIncludeTracking'
+    | 'autoBackupIncludeUserSettings'
 >;

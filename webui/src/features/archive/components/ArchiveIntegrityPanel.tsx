@@ -26,7 +26,7 @@ import { useLingui } from '@lingui/react/macro';
 import { Confirmation } from '@/base/AppAwaitableComponent.ts';
 import { EmptyViewAbsoluteCentered } from '@/base/components/feedback/EmptyViewAbsoluteCentered.tsx';
 import { LoadingPlaceholder } from '@/base/components/feedback/LoadingPlaceholder.tsx';
-import { makeToast } from '@/base/utils/Toast.ts';
+import { makeToast } from '@/base/notification/Notifications.ts';
 import { getErrorMessage } from '@/lib/HelperFunctions.ts';
 import { requestManager } from '@/lib/requests/RequestManager.ts';
 import type { GetArchiveIntegrityItemsQuery, GetArchiveIntegrityStateQuery } from '@/lib/graphql/generated/graphql.ts';

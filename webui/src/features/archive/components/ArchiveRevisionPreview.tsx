@@ -94,7 +94,7 @@ export const ArchiveRevisionPreview = ({
                                   maxHeight: typeof maxHeight === 'number' ? maxHeight : undefined,
                               }
                     }
-                    spinnerStyle={{ position: 'absolute', inset: 0, small: true }}
+                    spinnerStyle={{ position: 'absolute', inset: 0 }}
                 />
             ) : (
                 <Stack sx={{ p: 2, alignItems: 'center', justifyContent: 'center' }}>
