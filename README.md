@@ -18,4 +18,4 @@ The build uses the fork's CI compiler heap and produces `build/YomiNexus.jar`. T
 
 ## Release
 
-semantic-release publishes from conventional commits: prereleases from `dev`, stable releases from `main`. Each release has one version for the JAR, the WebUI build, and the container image, and is listed in `RELEASES.md`.
+semantic-release publishes from conventional commits: prereleases from `dev`, stable releases from `main`. Each release has one version for the JAR, the WebUI build, and the container image, and is listed in `RELEASES.md`. Container images are kept for all stable releases and the last three prereleases.
