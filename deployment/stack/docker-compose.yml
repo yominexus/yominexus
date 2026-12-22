@@ -223,6 +223,9 @@ services:
       # away without its socket closing, which would otherwise starve the fetch path the app's
       # own challenge solving depends on.
       - PROWL_INTERACTIVE_IDLE_SECONDS=${PROWL_INTERACTIVE_IDLE_SECONDS:-300}
+      # Closes the browser after this long without work, and starts it again on the next request.
+      # Needs Prowl 2.0.0-dev.29 or newer; older versions ignore it. 0 keeps it running.
+      - PROWL_BROWSER_IDLE_SECONDS=${PROWL_BROWSER_IDLE_SECONDS:-600}
       - PROWL_MAX_SESSIONS=32
       # Unpacked browser extensions, one subdirectory per extension, each with its manifest at
       # its root. Prowl reads the directory at launch, so adding or removing one needs the
@@ -268,10 +271,12 @@ services:
       - xvfb-socket:/tmp/.X11-unix
     healthcheck:
       test: ["CMD-SHELL", "test -S /tmp/.X11-unix/X0"]
-      interval: 1s
+      interval: 30s
       timeout: 2s
-      retries: 10
-      start_period: 2s
+      retries: 3
+      # Checked every second only until it is up, because each check costs a process.
+      start_period: 10s
+      start_interval: 1s
 
   # Window management for the display above. A bare Xvfb honours whatever size a window asks for,
   # which is larger than the screen, so without this the right edge and the bottom of the browser
