@@ -781,10 +781,9 @@ export class RequestManager {
 
     public getWebviewUrl(url: string): string {
         // YN -->
-        // The WebView page reads the token from the query string and passes it as the WebSocket
-        // subprotocol, because browsers cannot set headers on a WebSocket handshake. Without it
-        // the socket is unauthenticated and the page asks for a login even though the app is
-        // already signed in.
+        // The WebView page passes the token on in the query string, because browsers cannot set
+        // headers on a WebSocket handshake. Without it the socket is unauthenticated and the page
+        // asks for a login even though the app is already signed in.
         const token = AuthManager.getAccessToken();
         const query = token ? `?token=${encodeURIComponent(token)}` : '';
         return `${this.getValidUrlFor('webview')}${query}#${url}`;

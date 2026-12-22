@@ -265,6 +265,22 @@ class WebSocketSubscriptionAuthTest : GraphQLTest() {
             assertEquals(userId, user.id)
         }
 
+    // YN -->
+    @Test
+    fun uiLoginModeIgnoresTheGraphQLSubprotocol() =
+        runTest {
+            serverConfig.authMode.value = AuthMode.UI_LOGIN
+            val userId = createTestUser("wsprotocol")
+            val ctx = wsConnectContext(tokenCookie = Jwt.generateJwt(userId).accessToken)
+            every { ctx.header("Sec-WebSocket-Protocol") } returns "graphql-transport-ws"
+
+            val user = getUserFromWsContext(ctx)
+
+            assertIs<UserType.User>(user)
+            assertEquals(userId, user.id)
+        }
+    // YN <--
+
     @Test
     fun uiLoginModeNoTokenResolvesToVisitor() =
         runTest {

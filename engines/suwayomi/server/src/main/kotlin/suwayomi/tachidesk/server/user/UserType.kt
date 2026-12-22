@@ -155,7 +155,6 @@ suspend fun getUserFromWsContext(
             val authentication =
                 // YN -->
                 ctx.header(Header.AUTHORIZATION)
-                    ?: ctx.header("Sec-WebSocket-Protocol")
                     ?: if (acceptCookie) ctx.cookie(SERVER_TOKEN_COOKIE) else null
             // YN <--
             val token = authentication?.substringAfter("Bearer ") ?: ctx.queryParam("token")
