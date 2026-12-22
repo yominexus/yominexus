@@ -15,6 +15,10 @@ private val restoreOwner = ConcurrentHashMap<String, Int>()
 - Keep a marked region to whole statements.
 - Do not mark files that only exist here, import lines, docs, lockfiles, translations or generated code.
 
+## Database migrations
+
+Suwayomi-Server and YomiNexus number their migrations from 65 on differently. When you merge a new upstream migration, give it the next free number here and add its name to `officialMigrations` in `SuwayomiDatabase.kt`. It must tolerate running twice, because databases taken over from Suwayomi-Server run it again. Then add an upstream release that contains it to `scripts/test-upgrade.sh`.
+
 ## Upstream updates
 
 The upstream histories are part of this repository, so an update is a subtree merge:

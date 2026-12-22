@@ -20,7 +20,7 @@
     [
       "@semantic-release/exec",
       {
-        "prepareCmd": "bash scripts/build.sh -PreleaseVersion=v${nextRelease.version} --stacktrace && python3 tests/smoke.py",
+        "prepareCmd": "bash scripts/build.sh -PreleaseVersion=v${nextRelease.version} --stacktrace && python3 tests/smoke.py && bash scripts/test-upgrade.sh",
         "publishCmd": "echo version=${nextRelease.version} >> $GITHUB_OUTPUT && echo channel=${nextRelease.channel || 'stable'} >> $GITHUB_OUTPUT"
       }
     ],

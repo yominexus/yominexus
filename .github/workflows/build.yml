@@ -34,4 +34,5 @@ jobs:
         working-directory: engines/suwayomi
       - run: bash scripts/build.sh --stacktrace
       - run: python3 tests/smoke.py
+      - run: bash scripts/test-upgrade.sh
       - run: docker compose -f deployment/compose/compose.yaml config --quiet

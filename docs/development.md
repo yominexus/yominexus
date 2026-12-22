@@ -30,11 +30,12 @@ bash scripts/build.sh --no-daemon --max-workers=2 -Dorg.gradle.jvmargs=-Xmx5120m
 
 ```sh
 python3 tests/smoke.py
+bash scripts/test-upgrade.sh
 cd engines/suwayomi && ./gradlew ktlintCheck :server:test
 cd webui && pnpm lint && pnpm tsc
 ```
 
-The first command starts the JAR with empty data and checks the WebUI and the GraphQL API. Stop anything that uses port 4567 before you run the server tests, because the server refuses to start twice.
+The first command starts the JAR with empty data and checks the WebUI and the GraphQL API. The second one lets it take over data from official Suwayomi-Server releases. Stop anything that uses port 4567 before you run the server tests, because the server refuses to start twice.
 
 To try the container image, build the JAR first and then run:
 
