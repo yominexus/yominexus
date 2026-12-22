@@ -81,15 +81,8 @@ fi
 
 # downloader
 sed -i -r "s/server.downloadAsCbz = ([0-9]+|[a-zA-Z]+)( #)?/server.downloadAsCbz = ${DOWNLOAD_AS_CBZ:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
-sed -i -r "s/server.autoDownloadNewChapters = ([0-9]+|[a-zA-Z]+)( #)?/server.autoDownloadNewChapters = ${AUTO_DOWNLOAD_CHAPTERS:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
-sed -i -r "s/server.excludeEntryWithUnreadChapters = ([0-9]+|[a-zA-Z]+)( #)?/server.excludeEntryWithUnreadChapters = ${AUTO_DOWNLOAD_EXCLUDE_UNREAD:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
-sed -i -r "s/server.autoDownloadNewChaptersLimit = ([0-9]+|[a-zA-Z]+)( #)?/server.autoDownloadNewChaptersLimit = ${AUTO_DOWNLOAD_NEW_CHAPTERS_LIMIT:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
-sed -i -r "s/server.autoDownloadIgnoreReUploads = ([0-9]+|[a-zA-Z]+)( #)?/server.autoDownloadIgnoreReUploads = ${AUTO_DOWNLOAD_IGNORE_REUPLOADS:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
 if [ -n "$DOWNLOAD_CONVERSIONS" ]; then
     perl -0777 -i -pe 's/server\.downloadConversions = ({[^#]*?}}?)/server.downloadConversions = $ENV{DOWNLOAD_CONVERSIONS}/gs' /home/suwayomi/.local/share/Tachidesk/server.conf
-fi
-if [ -n "$SERVE_CONVERSIONS" ]; then
-    perl -0777 -i -pe 's/server\.serveConversions = ({[^#]*?}}?)/server.serveConversions = $ENV{SERVE_CONVERSIONS}/gs' /home/suwayomi/.local/share/Tachidesk/server.conf
 fi
 
 # extension stores
@@ -101,11 +94,7 @@ fi
 sed -i -r "s/server.maxSourcesInParallel = ([0-9]+|[a-zA-Z]+)( #)?/server.maxSourcesInParallel = ${MAX_SOURCES_IN_PARALLEL:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
 
 # updater
-sed -i -r "s/server.excludeUnreadChapters = ([0-9]+|[a-zA-Z]+)( #)?/server.excludeUnreadChapters = ${UPDATE_EXCLUDE_UNREAD:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
-sed -i -r "s/server.excludeNotStarted = ([0-9]+|[a-zA-Z]+)( #)?/server.excludeNotStarted = ${UPDATE_EXCLUDE_STARTED:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
-sed -i -r "s/server.excludeCompleted = ([0-9]+|[a-zA-Z]+)( #)?/server.excludeCompleted = ${UPDATE_EXCLUDE_COMPLETED:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
 sed -i -r "s/server.globalUpdateInterval = ([0-9\.]+|[a-zA-Z]+)( #)?/server.globalUpdateInterval = ${UPDATE_INTERVAL:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
-sed -i -r "s/server.updateMangas = ([0-9]+|[a-zA-Z]+)( #)?/server.updateMangas = ${UPDATE_MANGA_INFO:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
 
 # Authentication
 AUTH_MODE_VAL="${AUTH_MODE:-$( [ "$BASIC_AUTH_ENABLED" = "true" ] && echo 'basic_auth' || echo "" )}"
@@ -149,23 +138,6 @@ sed -i -r "s/server.flareSolverrSessionName = \"(.*?)\"( #)?/server.flareSolverr
 sed -i -r "s/server.flareSolverrSessionTtl = ([0-9]+|[a-zA-Z]+)( #)?/server.flareSolverrSessionTtl = ${FLARESOLVERR_SESSION_TTL:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
 sed -i -r "s/server.flareSolverrAsResponseFallback = ([0-9]+|[a-zA-Z]+)( #)?/server.flareSolverrAsResponseFallback = ${FLARESOLVERR_RESPONSE_AS_FALLBACK:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
 
-# opds
-sed -i -r "s/server.opdsUseBinaryFileSizes = ([0-9]+|[a-zA-Z]+)( #)?/server.opdsUseBinaryFileSizes = ${OPDS_USE_BINARY_FILE_SIZES:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
-sed -i -r "s/server.opdsItemsPerPage = ([0-9]+|[a-zA-Z]+)( #)?/server.opdsItemsPerPage = ${OPDS_ITEMS_PER_PAGE:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
-sed -i -r "s/server.opdsEnablePageReadProgress = ([0-9]+|[a-zA-Z]+)( #)?/server.opdsEnablePageReadProgress = ${OPDS_ENABLE_PAGE_READ_PROGRESS:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
-sed -i -r "s/server.opdsMarkAsReadOnDownload = ([0-9]+|[a-zA-Z]+)( #)?/server.opdsMarkAsReadOnDownload = ${OPDS_MARK_AS_READ_ON_DOWNLOAD:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
-sed -i -r "s/server.opdsShowOnlyUnreadChapters = ([0-9]+|[a-zA-Z]+)( #)?/server.opdsShowOnlyUnreadChapters = ${OPDS_SHOW_ONLY_UNREAD_CHAPTERS:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
-sed -i -r "s/server.opdsShowOnlyDownloadedChapters = ([0-9]+|[a-zA-Z]+)( #)?/server.opdsShowOnlyDownloadedChapters = ${OPDS_SHOW_ONLY_DOWNLOADED_CHAPTERS:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
-sed -i -r "s/server.opdsChapterSortOrder = \"*([a-zA-Z0-9_]+)\"*( #)?/server.opdsChapterSortOrder = ${OPDS_CHAPTER_SORT_ORDER:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
-sed -i -r "s/server.opdsCbzMimetype = \"*([a-zA-Z0-9_]+)\"*( #)?/server.opdsCbzMimetype = ${OPDS_CBZ_MIME_TYPE:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
-sed -i -r "s/server.opdsSkipChapterMetadataFeed = ([0-9]+|[a-zA-Z]+)( #)?/server.opdsSkipChapterMetadataFeed = ${OPDS_SKIP_CHAPTER_METADATA_FEED:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
-
-# koreader
-sed -i -r "s/server.koreaderSyncChecksumMethod = \"*([a-zA-Z0-9_]+)\"*( #)?/server.koreaderSyncChecksumMethod = ${KOREADER_SYNC_CHECKSUM_METHOD:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
-sed -i -r "s/server.koreaderSyncPercentageTolerance = ([-0-9\.Ee]+)?( #)/server.koreaderSyncPercentageTolerance = ${KOREADER_SYNC_PERCENTAGE_TOLERANCE:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
-sed -i -r "s/server.koreaderSyncStrategyForward = \"*([a-zA-Z0-9_]+)\"*( #)?/server.koreaderSyncStrategyForward = ${KOREADER_SYNC_STRATEGY_FORWARD:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
-sed -i -r "s/server.koreaderSyncStrategyBackward = \"*([a-zA-Z0-9_]+)\"*( #)?/server.koreaderSyncStrategyBackward = ${KOREADER_SYNC_STRATEGY_BACKWARD:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
-
 # archival
 # The archive root is a mounted object-storage view (/archive); the staging root stays local.
 # ARCHIVE_RCLONE_* let the image run direct-remote verification with the same rclone.conf.
@@ -179,28 +151,36 @@ sed -i -r "s/server.databaseType = \"*([a-zA-Z0-9_]+)\"*( #)?/server.databaseTyp
 sed -i -r "s|server.databaseUrl = \"(.*?)\"( #)?|server.databaseUrl = \"${DATABASE_URL:-\1}\" #|" /home/suwayomi/.local/share/Tachidesk/server.conf
 sed -i -r "s/server.databaseUsername = \"(.*?)\"( #)?/server.databaseUsername = \"${DATABASE_USERNAME:-\1}\" #/" /home/suwayomi/.local/share/Tachidesk/server.conf
 sed -i -r "s/server.databasePassword = \"(.*?)\"( #)?/server.databasePassword = \"${DATABASE_PASSWORD:-\1}\" #/" /home/suwayomi/.local/share/Tachidesk/server.conf
+sed -i -r "s/server.databaseSchema = \"(.*?)\"( #)?/server.databaseSchema = \"${DATABASE_SCHEMA:-\1}\" #/" /home/suwayomi/.local/share/Tachidesk/server.conf
 sed -i -r "s/server.useHikariConnectionPool = ([0-9]+|[a-zA-Z]+)( #)?/server.useHikariConnectionPool = ${USE_HIKARI_CONNECTION_POOL:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
+sed -i -r "s/server.hikariMaxPoolSize = ([0-9]+|[a-zA-Z]+)( #)?/server.hikariMaxPoolSize = ${HIKARI_MAX_POOL_SIZE:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
 
 # webview
 sed -i -r "s/server.kcefEnabled = ([0-9]+|[a-zA-Z]+)( #)?/server.kcefEnabled = ${KCEF_ENABLED:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
 sed -i -r "s/server.webViewProvider = \"*([a-zA-Z0-9_]+)\"*( #)?/server.webViewProvider = ${WEB_VIEW_PROVIDER:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
 sed -i -r "s|server.webViewVncUrl = \"(.*?)\"( #)?|server.webViewVncUrl = \"${WEB_VIEW_VNC_URL:-\1}\" #|" /home/suwayomi/.local/share/Tachidesk/server.conf
 
-# sync
-sed -i -r "s/server.syncYomiEnabled = ([0-9]+|[a-zA-Z]+)( #)?/server.syncYomiEnabled = ${SYNCYOMI_ENABLED:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
-sed -i -r "s|server.syncYomiHost = \"(.*?)\"( #)?|server.syncYomiHost = \"${SYNCYOMI_HOST:-\1}\" #|" /home/suwayomi/.local/share/Tachidesk/server.conf
-sed -i -r "s|server.syncYomiApiKey = \"(.*?)\"( #)?|server.syncYomiApiKey = \"${SYNCYOMI_API_KEY:-\1}\" #|" /home/suwayomi/.local/share/Tachidesk/server.conf
-sed -i -r "s/server.syncDataManga = ([0-9]+|[a-zA-Z]+)( #)?/server.syncDataManga = ${SYNC_DATA_MANGA:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
-sed -i -r "s/server.syncDataChapters = ([0-9]+|[a-zA-Z]+)( #)?/server.syncDataChapters = ${SYNC_DATA_CHAPTERS:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
-sed -i -r "s/server.syncDataTracking = ([0-9]+|[a-zA-Z]+)( #)?/server.syncDataTracking = ${SYNC_DATA_TRACKING:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
-sed -i -r "s/server.syncDataHistory = ([0-9]+|[a-zA-Z]+)( #)?/server.syncDataHistory = ${SYNC_DATA_HISTORY:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
-sed -i -r "s/server.syncDataCategories = ([0-9]+|[a-zA-Z]+)( #)?/server.syncDataCategories = ${SYNC_DATA_CATEGORIES:-\1} #/" /home/suwayomi/.local/share/Tachidesk/server.conf
-sed -i -r "s/server.syncInterval = \"(.*?)\"( #)?/server.syncInterval = \"${SYNC_INTERVAL:-\1}\" #/" /home/suwayomi/.local/share/Tachidesk/server.conf
-
 rm -rf /home/suwayomi/.local/share/Tachidesk/cache/kcef/Singleton*
 
 if command -v Xvfb >/dev/null; then
-  command="xvfb-run --auto-servernum java"
+  # Xvfb is started here and java exec'd below, instead of going through xvfb-run, so that java is tini's direct child.
+  # xvfb-run's shell dies on the container's stop signal right away, tini exits with it, and the kernel then kills java
+  # before it could shut down (close the database, ...).
+  # -displayfd picks a free display, like xvfb-run's --auto-servernum, and writes it once Xvfb accepts connections.
+  display_file="$(mktemp)"
+  Xvfb -displayfd 3 -screen 0 1280x1024x24 -nolisten tcp 3>"$display_file" >/dev/null 2>&1 &
+  tries=0
+  while [ ! -s "$display_file" ] && [ "$tries" -lt 100 ]; do
+    sleep 0.1
+    tries=$((tries + 1))
+  done
+  if [ -s "$display_file" ]; then
+    export DISPLAY=":$(cat "$display_file")"
+  else
+    echo "Xvfb did not start, the WebView will not work"
+  fi
+  rm -f "$display_file"
+
   if [ -d /opt/kcef/jcef ]; then
     # if we have KCEF downloaded in the container, attempt to link it into the data directory where Suwayomi expects it
     if [ ! -d /home/suwayomi/.local/share/Tachidesk/bin ]; then
@@ -218,7 +198,6 @@ if command -v Xvfb >/dev/null; then
   fi
   export LD_PRELOAD=/home/suwayomi/.local/share/Tachidesk/bin/kcef/libcef.so
 else
-  command="java"
   echo "Suwayomi built without KCEF support, not starting Xvfb"
 fi
 if [ -f /opt/catch_abort.so ]; then
@@ -226,4 +205,4 @@ if [ -f /opt/catch_abort.so ]; then
 fi
 echo "LD_PRELOAD=$LD_PRELOAD"
 export DBUS_SESSION_BUS_ADDRESS="disabled:"
-exec $command -Duser.home=/home/suwayomi -jar "/home/suwayomi/startup/tachidesk_latest.jar";
+exec java -Duser.home=/home/suwayomi -jar "/home/suwayomi/startup/tachidesk_latest.jar";
