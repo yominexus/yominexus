@@ -117,17 +117,6 @@ export const SERVER_SETTINGS = gql`
 
         # Archival
         archiveDefaultAcquisitionPolicy
-
-        # Sync
-        syncDataCategories
-        syncDataChapters
-        syncDataHistory
-        syncDataManga
-        syncDataTracking
-        syncInterval
-        syncYomiApiKey
-        syncYomiEnabled
-        syncYomiHost
         # YN <--
     }
 `;

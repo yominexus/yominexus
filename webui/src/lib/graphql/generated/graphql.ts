@@ -5836,15 +5836,6 @@ export type ServerSettingsFragment = {
     kcefEnabled: boolean;
     webViewProvider: Types.WebViewProvider;
     archiveDefaultAcquisitionPolicy: string;
-    syncDataCategories: boolean;
-    syncDataChapters: boolean;
-    syncDataHistory: boolean;
-    syncDataManga: boolean;
-    syncDataTracking: boolean;
-    syncInterval: string;
-    syncYomiApiKey: string;
-    syncYomiEnabled: boolean;
-    syncYomiHost: string;
     downloadConversions: Array<{
         __typename: 'SettingsDownloadConversionType';
         mimeType: string;
@@ -5925,15 +5916,6 @@ export type ResetServerSettingsMutation = {
             kcefEnabled: boolean;
             webViewProvider: Types.WebViewProvider;
             archiveDefaultAcquisitionPolicy: string;
-            syncDataCategories: boolean;
-            syncDataChapters: boolean;
-            syncDataHistory: boolean;
-            syncDataManga: boolean;
-            syncDataTracking: boolean;
-            syncInterval: string;
-            syncYomiApiKey: string;
-            syncYomiEnabled: boolean;
-            syncYomiHost: string;
             downloadConversions: Array<{
                 __typename: 'SettingsDownloadConversionType';
                 mimeType: string;
@@ -6020,15 +6002,6 @@ export type UpdateServerSettingsMutation = {
             kcefEnabled: boolean;
             webViewProvider: Types.WebViewProvider;
             archiveDefaultAcquisitionPolicy: string;
-            syncDataCategories: boolean;
-            syncDataChapters: boolean;
-            syncDataHistory: boolean;
-            syncDataManga: boolean;
-            syncDataTracking: boolean;
-            syncInterval: string;
-            syncYomiApiKey: string;
-            syncYomiEnabled: boolean;
-            syncYomiHost: string;
             downloadConversions: Array<{
                 __typename: 'SettingsDownloadConversionType';
                 mimeType: string;
@@ -6111,15 +6084,6 @@ export type GetServerSettingsQuery = {
         kcefEnabled: boolean;
         webViewProvider: Types.WebViewProvider;
         archiveDefaultAcquisitionPolicy: string;
-        syncDataCategories: boolean;
-        syncDataChapters: boolean;
-        syncDataHistory: boolean;
-        syncDataManga: boolean;
-        syncDataTracking: boolean;
-        syncInterval: string;
-        syncYomiApiKey: string;
-        syncYomiEnabled: boolean;
-        syncYomiHost: string;
         downloadConversions: Array<{
             __typename: 'SettingsDownloadConversionType';
             mimeType: string;
