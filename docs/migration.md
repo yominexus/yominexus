@@ -2,13 +2,13 @@
 
 ## 1. Monorepo baseline
 
-| Local source | Destination | Source commit |
+| Imported fork | Destination | Source commit |
 | --- | --- | --- |
-| `../Suwayomi-Server` | `engines/suwayomi/` | `6fb188617d8a0446f10d15c13175fba2218af5a5` |
-| `../Suwayomi-WebUI` | `webui/` | `175ce71aac3ad015dba5dc1ac5c2010c7042dcc6` |
-| `../Suwayomi-Server-docker` | `deployment/docker/` | `0f31c1be5131aa7ed4a3c592d0db3216e332ca92` |
+| Suwayomi-Server | `engines/suwayomi/` | `6fb188617d8a0446f10d15c13175fba2218af5a5` |
+| Suwayomi-WebUI | `webui/` | `175ce71aac3ad015dba5dc1ac5c2010c7042dcc6` |
+| Suwayomi-Server-docker | `deployment/docker/` | `0f31c1be5131aa7ed4a3c592d0db3216e332ca92` |
 
-Import the server as a squashed subtree and the WebUI as a pinned snapshot. Bring over only the app image inputs and their license from the Docker repository. Do not import the private deployment repository, its history, or any local settings, backups, or credentials. Prowl stays an external service.
+Import the server as a squashed subtree and the WebUI as a pinned snapshot. Bring over the app image inputs, their license, and the generic deployment stack from the Docker repository. Do not import the private deployment repository, its history, or any local settings, backups, or credentials. Prowl stays an external service.
 
 Build the bundled WebUI and server JAR from these sources without changing GraphQL or data formats. Validate the clean-checkout build and start it with an empty, isolated application root. Keep the existing stack untouched.
 
@@ -16,7 +16,9 @@ The original baseline pinned the Android stub repository to upstream commit `398
 
 ## Upstream reconciliation
 
-Reconcile the three Suwayomi components after the pinned baseline passes and before extracting the archive core. Compare each fork with its own upstream from their actual merge base. The merge was reconciled in isolated worktrees. The source checkouts are unchanged.
+The forks are retired. All changes to these components happen in this repository, and upstream updates come from the Suwayomi organization.
+
+Reconcile the three Suwayomi components after the pinned baseline passes and before extracting the archive core. Compare each fork with its own upstream from their actual merge base. The merge was reconciled in isolated worktrees.
 
 | Component | Upstream tip | Fork / upstream commits since divergence | Conflicting files |
 | --- | --- | ---: | ---: |
@@ -30,7 +32,7 @@ Reconcile the three Suwayomi components after the pinned baseline passes and bef
 
 The reconciled server uses Android stub repository commit `adb5578fe47f7098b861386635b53e5dec32ea46`, keeping the upstream Maven coordinate at `1.0.0`. The archive download and comparison routes remain. Legacy REST routes removed by upstream are not restored when their functionality has moved to GraphQL.
 
-The reconciled server started against fresh H2 data and against H2 data created by the baseline JAR. The WebUI's GraphQL types were regenerated from its running schema. WebUI lint, typecheck, and production build passed. The bundled JAR smoke test and 28 focused server regression tests passed. The image pins were checked against the registry. Docker runtime, PostgreSQL, and the live private integrations were not validated.
+The reconciled server started against fresh H2 data and against H2 data created by the baseline JAR. The WebUI's GraphQL types were regenerated from its running schema. WebUI lint, typecheck, and production build passed. The bundled JAR smoke test and 28 focused server regression tests passed. The image pins were checked against the registry. The Docker image started on a fresh volume and served the WebUI, GraphQL, and the Archive overview. PostgreSQL and the live private integrations were not validated.
 
 Prowl remains independently maintained. Reconciliation does not import the private deployment or change its running services.
 

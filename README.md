@@ -14,4 +14,8 @@ python3 tests/smoke.py
 docker compose -f deployment/compose/compose.yaml up --build
 ```
 
-The build uses the fork's CI compiler heap and produces `build/YomiNexus.jar`. The example Compose stack serves the bundled app at `http://127.0.0.1:4567` with a new local data volume. It is not a replacement for an existing deployment and does not configure Prowl or remote archival storage.
+The build uses the fork's CI compiler heap and produces `build/YomiNexus.jar`. The example Compose stack serves the bundled app at `http://127.0.0.1:4567` with a new local data volume. It does not configure Prowl or remote archival storage. The full stack with both is in [deployment/stack](deployment/stack/docs/DEPLOY.md).
+
+## Release
+
+semantic-release publishes from conventional commits: prereleases from `dev`, stable releases from `main`. Each release has one version for the JAR and the container image and is listed in `RELEASES.md`.
