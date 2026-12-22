@@ -6,6 +6,8 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
 
+import type { MessageDescriptor } from '@lingui/core';
+import { msg } from '@lingui/core/macro';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -71,7 +73,7 @@ export const WebView = () => {
     const [closeWebView] = requestManager.useCloseWebView();
 
     const [isOpening, setIsOpening] = useState(false);
-    const [openError, setOpenError] = useState<string | null>(null);
+    const [openError, setOpenError] = useState<MessageDescriptor | string | null>(null);
     const [canRetry, setCanRetry] = useState(false);
     const [tab, setTab] = useState<string | null>(null);
     const [title, setTitle] = useState('');
@@ -89,45 +91,10 @@ export const WebView = () => {
     const openWebViewRef = useRef(openWebView);
     const closeWebViewRef = useRef(closeWebView);
 
-    // Key of the url and attempt that has already been opened, or is opening right now. A second
-    // run for the same key is a no-op, so no matter what re-runs the effect, a second browser
-    // cannot be opened for the same view.
-    const openedAttemptRef = useRef<string | null>(null);
-
     useEffect(() => {
         openWebViewRef.current = openWebView;
         closeWebViewRef.current = closeWebView;
     }, [openWebView, closeWebView]);
-
-    // Messages are resolved during render rather than inside the effects, so an effect only
-    // depends on the resulting string and cannot be re-run by a new translation object.
-    const {
-        openFailedMessage,
-        openTimeoutMessage,
-        invalidUrlMessage,
-        unreachableMessage,
-        goneMessage,
-        openAgainLabel,
-    }: {
-        openFailedMessage: string;
-        openTimeoutMessage: string;
-        invalidUrlMessage: string;
-        unreachableMessage: string;
-        goneMessage: string;
-        openAgainLabel: string;
-    } = useMemo(
-        () => ({
-            openFailedMessage: t`Could not open the WebView`,
-            // The server names the setting it gave up on, so this says what this side was waiting
-            // for and for how long, which is what tells a slow start apart from a failure.
-            openTimeoutMessage: t`The browser did not open within ${OPEN_TIMEOUT_SECONDS} seconds`,
-            invalidUrlMessage: t`The WebView url is not valid`,
-            unreachableMessage: t`The browser service is not reachable`,
-            goneMessage: t`The browser is no longer open`,
-            openAgainLabel: t`Open again`,
-        }),
-        [t],
-    );
 
     // The socket URL must identify the opened tab for disconnect cleanup.
     const vncClientUrl = useMemo(() => (tab ? getVncClientUrl(vncAccessToken, tab) : null), [vncAccessToken, tab]);
@@ -202,20 +169,11 @@ export const WebView = () => {
 
     useEffect(() => {
         if (!isOpenableViewUrl(url)) {
-            setOpenError(invalidUrlMessage);
+            setOpenError(msg`The WebView url is not valid`);
             // Nothing about the request would change, so the message is not offered a retry.
             setCanRetry(false);
             return undefined;
         }
-
-        // One open per url and attempt. The effect can run again for reasons this screen does not
-        // control, and each run would otherwise start another browser and leave the previous one
-        // running with nothing showing it.
-        const attemptKey = `${attempt}:${url}`;
-        if (openedAttemptRef.current === attemptKey) {
-            return undefined;
-        }
-        openedAttemptRef.current = attemptKey;
 
         let cancelled = false;
         setIsOpening(true);
@@ -233,51 +191,61 @@ export const WebView = () => {
         const timeoutId = setTimeout(() => {
             cancelled = true;
             setIsOpening(false);
-            setOpenError(openTimeoutMessage);
+            // The server names the setting it gave up on, so this says what this side was waiting
+            // for and for how long, which is what tells a slow start apart from a failure.
+            setOpenError(msg`The browser did not open within ${OPEN_TIMEOUT_SECONDS} seconds`);
         }, WebViewConstants.OPEN_TIMEOUT_MILLISECONDS);
 
-        openWebViewRef
-            .current({ variables: { input: { url } } })
-            .then(({ data }) => {
-                const opened = data?.openWebView;
-                if (!opened?.tab) {
-                    throw new Error(openFailedMessage);
-                }
+        // Strict mode runs the effect twice in a row. Waiting a tick keeps the discarded run from
+        // opening a browser, which the second run would share and lose when the first is closed.
+        const openId = setTimeout(() => {
+            openWebViewRef
+                .current({ variables: { input: { url } } })
+                .then(({ data }) => {
+                    const opened = data?.openWebView;
+                    if (!opened?.tab) {
+                        if (!cancelled) {
+                            setOpenError(msg`Could not open the WebView`);
+                        }
+                        return;
+                    }
 
-                if (cancelled) {
-                    // The view went away while the browser was starting, so the tab it just
-                    // opened is closed again instead of being left behind with nothing showing it.
-                    closeWebViewRef
-                        .current({ variables: { input: { tab: opened.tab } } })
-                        .catch(defaultPromiseErrorHandler('WebView::closeOrphanTab'));
-                    return;
-                }
+                    if (cancelled) {
+                        // The view went away while the browser was starting, so the tab it just
+                        // opened is closed again instead of being left behind with nothing showing it.
+                        closeWebViewRef
+                            .current({ variables: { input: { tab: opened.tab } } })
+                            .catch(defaultPromiseErrorHandler('WebView::closeOrphanTab'));
+                        return;
+                    }
 
-                openTabRef.current = opened.tab;
-                setTab(opened.tab);
-                setTitle(opened.title);
-            })
-            .catch((e) => {
-                if (!cancelled) {
-                    setOpenError(getErrorMessage(e));
-                }
-            })
-            .finally(() => {
-                clearTimeout(timeoutId);
-                if (!cancelled) {
-                    setIsOpening(false);
-                }
-            });
+                    openTabRef.current = opened.tab;
+                    setTab(opened.tab);
+                    setTitle(opened.title);
+                })
+                .catch((e) => {
+                    if (!cancelled) {
+                        setOpenError(getErrorMessage(e));
+                    }
+                })
+                .finally(() => {
+                    clearTimeout(timeoutId);
+                    if (!cancelled) {
+                        setIsOpening(false);
+                    }
+                });
+        });
 
         return () => {
             cancelled = true;
+            clearTimeout(openId);
             clearTimeout(timeoutId);
             // An attempt that a retry or a different url superseded has already opened a tab, and
             // this is where that tab is closed, so a superseded attempt cannot leave a browser
             // running with nothing showing it.
             closeOpenTab();
         };
-    }, [url, attempt, openTimeoutMessage, openFailedMessage, invalidUrlMessage, closeOpenTab]);
+    }, [url, attempt, closeOpenTab]);
 
     useEffect(() => {
         if (!tab || !vncClientUrl) {
@@ -336,7 +304,12 @@ export const WebView = () => {
     let content: ReactNode = <CircularProgress sx={{ m: 'auto' }} />;
 
     if (openError) {
-        content = <WebViewMessage message={openError} onAction={canRetry ? retry : undefined} />;
+        content = (
+            <WebViewMessage
+                message={typeof openError === 'string' ? openError : t(openError)}
+                onAction={canRetry ? retry : undefined}
+            />
+        );
     } else if (isOpening || !tab) {
         content = (
             <WebViewMessage
@@ -352,9 +325,11 @@ export const WebView = () => {
         // The tab can be closed by the browser service as well as by a person, so this is a state
         // to recover from rather than an error. Opening again is left to the user, because a tab
         // that keeps disappearing would otherwise be replaced without them asking.
-        content = <WebViewMessage message={goneMessage} actionLabel={openAgainLabel} onAction={retry} />;
+        content = (
+            <WebViewMessage message={t`The browser is no longer open`} actionLabel={t`Open again`} onAction={retry} />
+        );
     } else if (isVncReachable === false) {
-        content = <WebViewMessage message={unreachableMessage} onAction={retry} />;
+        content = <WebViewMessage message={t`The browser service is not reachable`} onAction={retry} />;
     } else if (isVncReachable && vncClientUrl) {
         content = (
             <Box

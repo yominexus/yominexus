@@ -62,6 +62,8 @@ internal open class WebViewBrowser(
                     cmd = OPEN_COMMAND,
                     url = accepted,
                     maxTimeout = timeoutMillis,
+                    // the person watches the page load, and Prowl keeps driving it meanwhile
+                    wait = false,
                     cookies = seeded.takeIf { it.isNotEmpty() },
                     proxy = egress?.let(::NamedEgress),
                 ),
@@ -301,6 +303,7 @@ private data class BrowserOpenRequest(
     val cmd: String,
     val url: String,
     val maxTimeout: Int,
+    val wait: Boolean,
     val cookies: List<BrowserCookie>? = null,
     val proxy: NamedEgress? = null,
 )

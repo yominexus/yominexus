@@ -114,7 +114,7 @@ class WebViewBrowserTest : ApplicationTest() {
         browser.close("tab-1")
 
         assertEquals(4, bodies.size, "opening, the cookie read that follows it, closing, and the profile read the close makes")
-        assertTrue(bodies.any { it.contains("\"cmd\":\"browser.open\"") }, bodies.toString())
+        assertTrue(bodies.any { it.contains("\"cmd\":\"browser.open\"") && it.contains("\"wait\":false") }, bodies.toString())
         assertTrue(bodies.any { it.contains("\"cmd\":\"browser.close\"") }, bodies.toString())
         assertTrue(bodies.any { it.contains("\"cmd\":\"cookies.list\"") }, bodies.toString())
         assertTrue(bodies.all { it.contains("\"cmd\":") }, "every request must name its command: $bodies")
