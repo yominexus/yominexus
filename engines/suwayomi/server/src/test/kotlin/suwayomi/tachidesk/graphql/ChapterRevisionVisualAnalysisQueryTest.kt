@@ -260,7 +260,7 @@ class ChapterRevisionVisualAnalysisQueryTest : ApplicationTest() {
         assertEquals("/api/v1/archive/revisions/$revisionId/comparison/1/baseline/page", modified.baselinePageUrl)
         assertEquals("/api/v1/archive/revisions/$revisionId/comparison/1/candidate/page", modified.candidatePageUrl)
         assertFalse(modified.baselineThumbnailUrl!!.contains("revision-comparisons"))
-        assertFalse(modified.baselineThumbnailUrl!!.contains(candidateKey))
+        assertFalse(modified.baselineThumbnailUrl.contains(candidateKey))
 
         // the removed page has no candidate side, so only the baseline can be opened
         assertEquals("/api/v1/archive/revisions/$revisionId/comparison/2/baseline/page", removed.baselinePageUrl)

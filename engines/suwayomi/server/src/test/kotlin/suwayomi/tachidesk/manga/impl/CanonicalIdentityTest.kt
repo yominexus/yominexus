@@ -142,7 +142,7 @@ class CanonicalIdentityTest : ApplicationTest() {
         val updated = CanonicalIdentity.updateWork(workKey, title = " Renamed ", duplicateStrategy = CanonicalDuplicateStrategy.KEEP_ALL)
         assertEquals(CanonicalWriteOutcome.APPLIED, updated.outcome)
         assertEquals("Renamed", updated.work!!.title)
-        assertEquals("Asura Scans", updated.work!!.preferredScanlator, "changing the policy must not drop the scanlator")
+        assertEquals("Asura Scans", updated.work.preferredScanlator, "changing the policy must not drop the scanlator")
 
         assertEquals(
             CanonicalWriteOutcome.CONFLICT,

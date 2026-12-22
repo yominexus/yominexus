@@ -196,7 +196,7 @@ internal open class WebViewBrowser(
             if (!answered.isSuccessful) {
                 throw IOException("The browser service answered with HTTP ${answered.code}")
             }
-            val raw = answered.body?.string().orEmpty()
+            val raw = answered.body.string()
             return try {
                 json.decodeFromString<BrowserResponse>(raw)
             } catch (_: Exception) {

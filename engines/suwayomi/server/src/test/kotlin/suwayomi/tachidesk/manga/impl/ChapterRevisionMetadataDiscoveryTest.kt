@@ -37,7 +37,10 @@ import suwayomi.tachidesk.manga.model.table.ChapterRevisionTable
 import suwayomi.tachidesk.manga.model.table.ChapterTable
 import suwayomi.tachidesk.manga.model.table.MangaTable
 import suwayomi.tachidesk.manga.model.table.toDataClass
-import suwayomi.tachidesk.server.serverConfig
+import suwayomi.tachidesk.server.settings.userConfig
+import suwayomi.tachidesk.server.settings.userSettings
+import suwayomi.tachidesk.server.settings.value
+import suwayomi.tachidesk.server.user.ARCHIVE_OWNER_ID
 import suwayomi.tachidesk.test.ApplicationTest
 import suwayomi.tachidesk.test.clearTables
 import suwayomi.tachidesk.test.createChapters
@@ -134,14 +137,14 @@ class ChapterRevisionMetadataDiscoveryTest : ApplicationTest() {
         chapter: SChapter,
     ) {
         // the legacy auto-download flow must not interfere with the archival candidates under test
-        val autoDownloadNewChapters = serverConfig.autoDownloadNewChapters.value
-        serverConfig.autoDownloadNewChapters.value = false
+        val autoDownloadNewChapters = userConfig.autoDownloadNewChapters.value(ARCHIVE_OWNER_ID)
+        userSettings.set(ARCHIVE_OWNER_ID, userConfig.autoDownloadNewChapters, false)
         try {
             runBlocking {
                 Chapter.updateChapterListDatabase(mangaEntry(mangaId), listOf(chapter), StubSource(1))
             }
         } finally {
-            serverConfig.autoDownloadNewChapters.value = autoDownloadNewChapters
+            userSettings.set(ARCHIVE_OWNER_ID, userConfig.autoDownloadNewChapters, autoDownloadNewChapters)
         }
     }
 

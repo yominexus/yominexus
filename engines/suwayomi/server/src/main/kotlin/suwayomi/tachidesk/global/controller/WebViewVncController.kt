@@ -214,7 +214,7 @@ object WebViewVncController {
         val code = response.code
         val contentType = response.header("Content-Type")
         val cacheControl = response.header("Cache-Control")
-        val bytes = response.use { it.body?.bytes() ?: ByteArray(0) }
+        val bytes = response.use { it.body.bytes() }
 
         ctx.status(code)
         contentType?.let { type -> ctx.contentType(type) }

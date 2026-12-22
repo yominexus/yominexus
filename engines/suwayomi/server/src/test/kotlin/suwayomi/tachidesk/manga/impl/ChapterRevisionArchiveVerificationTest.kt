@@ -277,7 +277,7 @@ class ChapterRevisionArchiveVerificationTest : ApplicationTest() {
         val unconfirmed = verifyOnce(mismatched, badRunner)
 
         assertEquals(ChapterArchiveState.ARCHIVE_UNCONFIRMED, unconfirmed.archiveState)
-        assertTrue(unconfirmed.archiveLastError!!.contains("SHA-256"), unconfirmed.archiveLastError!!)
+        assertTrue(unconfirmed.archiveLastError!!.contains("SHA-256"), unconfirmed.archiveLastError)
 
         val matched = pendingCandidate("VERIFY_HASH_OK")
         val goodRunner =
@@ -299,7 +299,7 @@ class ChapterRevisionArchiveVerificationTest : ApplicationTest() {
         val pending = verifyOnce(revision, runner, now = 200, retryIntervalSeconds = 300)
 
         assertEquals(ChapterArchiveState.REMOTE_PENDING, pending.archiveState)
-        assertTrue(pending.archiveLastError!!.contains("not visible"), pending.archiveLastError!!)
+        assertTrue(pending.archiveLastError!!.contains("not visible"), pending.archiveLastError)
         assertEquals(1, pending.archiveVerificationAttempts)
         assertEquals(500L, pending.archiveNextVerificationAt)
         assertNull(
@@ -336,7 +336,7 @@ class ChapterRevisionArchiveVerificationTest : ApplicationTest() {
         val pending = verifyOnce(revision, runner)
 
         assertEquals(ChapterArchiveState.REMOTE_PENDING, pending.archiveState)
-        assertTrue(pending.archiveLastError!!.contains("did not answer"), pending.archiveLastError!!)
+        assertTrue(pending.archiveLastError!!.contains("did not answer"), pending.archiveLastError)
     }
 
     @Test
@@ -350,7 +350,7 @@ class ChapterRevisionArchiveVerificationTest : ApplicationTest() {
         val unconfirmed = verifyOnce(fatal, fatalRunner)
 
         assertEquals(ChapterArchiveState.ARCHIVE_UNCONFIRMED, unconfirmed.archiveState)
-        assertTrue(unconfirmed.archiveLastError!!.contains("exit code 1"), unconfirmed.archiveLastError!!)
+        assertTrue(unconfirmed.archiveLastError!!.contains("exit code 1"), unconfirmed.archiveLastError)
 
         val missing = pendingCandidate("VERIFY_NO_EXECUTABLE")
         val missingRunner = RecordingRunner { ArchiveRemoteCommandResult(startFailure = "Cannot run program rclone") }
@@ -358,7 +358,7 @@ class ChapterRevisionArchiveVerificationTest : ApplicationTest() {
         val refused = verifyOnce(missing, missingRunner)
 
         assertEquals(ChapterArchiveState.ARCHIVE_UNCONFIRMED, refused.archiveState)
-        assertTrue(refused.archiveLastError!!.contains("could not run rclone"), refused.archiveLastError!!)
+        assertTrue(refused.archiveLastError!!.contains("could not run rclone"), refused.archiveLastError)
     }
 
     @Test
@@ -371,7 +371,7 @@ class ChapterRevisionArchiveVerificationTest : ApplicationTest() {
         assertEquals(ChapterArchiveState.ARCHIVE_UNCONFIRMED, unconfirmed.archiveState)
         assertTrue(
             unconfirmed.archiveLastError!!.contains("could not read the rclone listing"),
-            unconfirmed.archiveLastError!!,
+            unconfirmed.archiveLastError,
         )
     }
 
@@ -389,7 +389,7 @@ class ChapterRevisionArchiveVerificationTest : ApplicationTest() {
         val unconfirmed = verifyOnce(revision, runner)
 
         assertEquals(ChapterArchiveState.ARCHIVE_UNCONFIRMED, unconfirmed.archiveState)
-        assertTrue(unconfirmed.archiveLastError!!.contains("has size"), unconfirmed.archiveLastError!!)
+        assertTrue(unconfirmed.archiveLastError!!.contains("has size"), unconfirmed.archiveLastError)
     }
 
     @Test
@@ -737,7 +737,7 @@ class ChapterRevisionArchiveVerificationTest : ApplicationTest() {
                 unconfirmed.archiveState,
                 "a malformed SHA-256 '$reported' must not be silently ignored",
             )
-            assertTrue(unconfirmed.archiveLastError!!.contains("malformed SHA-256"), unconfirmed.archiveLastError!!)
+            assertTrue(unconfirmed.archiveLastError!!.contains("malformed SHA-256"), unconfirmed.archiveLastError)
         }
 
         val absent = pendingCandidate("VERIFY_HASH_ABSENT")
@@ -844,7 +844,7 @@ class ChapterRevisionArchiveVerificationTest : ApplicationTest() {
         val unconfirmed = verifyOnce(revision, runner)
 
         assertEquals(ChapterArchiveState.ARCHIVE_UNCONFIRMED, unconfirmed.archiveState)
-        assertTrue(unconfirmed.archiveLastError!!.contains("more output"), unconfirmed.archiveLastError!!)
+        assertTrue(unconfirmed.archiveLastError!!.contains("more output"), unconfirmed.archiveLastError)
     }
 
     @Test

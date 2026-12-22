@@ -795,7 +795,7 @@ class ArchiveBootstrapTest : ApplicationTest() {
         val recovered = items(session.id).single()
         assertEquals(ArchiveBootstrapItemState.RETRY_WAIT, recovered.state)
         assertEquals(1, recovered.attempts, "recovery must not reset the attempt count")
-        assertEquals(claimed.session.nextItemAt!! + 90, recovered.dueAt)
+        assertEquals(claimed.session.nextItemAt + 90, recovered.dueAt)
         assertEquals(ArchiveBootstrapState.PAUSED, ArchiveBootstrap.getSession(session.id)!!.state)
         val deferredDueAt = requireNotNull(recovered.dueAt)
         assertNull(ArchiveBootstrap.claimNextDueItem(now = deferredDueAt + 3600))

@@ -160,13 +160,13 @@ class ChapterRevisionArchiveTest : ApplicationTest() {
         assertEquals(100L, archived.archiveLastAttemptAt)
         assertTrue(archived.archiveCbzPath!!.startsWith("revisions/${revision.candidateKey}/"))
         assertTrue(archived.archiveManifestPath!!.endsWith(".archive.json"))
-        assertTrue(!File(archived.archiveCbzPath!!).isAbsolute, "persisted artifact paths must stay relative")
+        assertTrue(!File(archived.archiveCbzPath).isAbsolute, "persisted artifact paths must stay relative")
         assertEquals(64, archived.archiveCbzHash!!.length)
         assertTrue(archived.archiveCbzSize!! > 0)
         assertNull(archived.archiveLastError)
 
-        val cbz = File(archiveRoot, archived.archiveCbzPath!!)
-        val manifestFile = File(archiveRoot, archived.archiveManifestPath!!)
+        val cbz = File(archiveRoot, archived.archiveCbzPath)
+        val manifestFile = File(archiveRoot, archived.archiveManifestPath)
         assertTrue(cbz.isFile, "the immutable CBZ must be published")
         assertTrue(manifestFile.isFile, "the sidecar manifest must be published")
         assertEquals(ChapterRevisionArchiveArtifacts.digestOf(cbz).sha256, archived.archiveCbzHash)
@@ -467,7 +467,7 @@ class ChapterRevisionArchiveTest : ApplicationTest() {
         val failed = archive(revision)
 
         assertEquals(ChapterArchiveState.COMMIT_FAILED, failed.archiveState)
-        assertTrue(failed.archiveLastError!!.contains("different content"), failed.archiveLastError!!)
+        assertTrue(failed.archiveLastError!!.contains("different content"), failed.archiveLastError)
         assertEquals(
             foreign.toList(),
             localManifest.readBytes().toList(),

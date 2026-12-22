@@ -34,7 +34,10 @@ import suwayomi.tachidesk.manga.model.table.ChapterTable
 import suwayomi.tachidesk.manga.model.table.MangaTable
 import suwayomi.tachidesk.manga.model.table.MangaUserTable
 import suwayomi.tachidesk.manga.model.table.toDataClass
-import suwayomi.tachidesk.server.serverConfig
+import suwayomi.tachidesk.server.settings.userConfig
+import suwayomi.tachidesk.server.settings.userSettings
+import suwayomi.tachidesk.server.settings.value
+import suwayomi.tachidesk.server.user.ARCHIVE_OWNER_ID
 import suwayomi.tachidesk.test.ApplicationTest
 import suwayomi.tachidesk.test.clearTables
 import suwayomi.tachidesk.test.createChapters
@@ -340,9 +343,9 @@ class ChapterRevisionTest : ApplicationTest() {
 
     @Test
     fun `candidate creation is independent of the auto download setting`() {
-        val previous = serverConfig.autoDownloadNewChapters.value
+        val previous = userConfig.autoDownloadNewChapters.value(ARCHIVE_OWNER_ID)
         try {
-            serverConfig.autoDownloadNewChapters.value = false
+            userSettings.set(ARCHIVE_OWNER_ID, userConfig.autoDownloadNewChapters, false)
 
             val mangaId = createLibraryManga("REVISION_AUTODOWNLOAD").also { createChapters(it, 1, read = false) }
             setPolicy(mangaId, MangaAcquisitionPolicy.AUTO)
@@ -354,7 +357,7 @@ class ChapterRevisionTest : ApplicationTest() {
             assertTrue(chapters.none { it.downloaded }, "no download was dispatched for the candidate")
             assertEquals(-1, chapters.single().pageCount)
         } finally {
-            serverConfig.autoDownloadNewChapters.value = previous
+            userSettings.set(ARCHIVE_OWNER_ID, userConfig.autoDownloadNewChapters, previous)
         }
     }
 
