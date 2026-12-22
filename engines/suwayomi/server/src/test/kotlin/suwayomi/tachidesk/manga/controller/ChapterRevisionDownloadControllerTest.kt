@@ -26,6 +26,7 @@ import suwayomi.tachidesk.manga.impl.ChapterRevisionDeliveryResolution
 import suwayomi.tachidesk.server.settings.userConfig
 import suwayomi.tachidesk.server.settings.userSettings
 import suwayomi.tachidesk.server.settings.value
+import suwayomi.tachidesk.server.user.ForbiddenException
 import suwayomi.tachidesk.server.user.UnauthorizedException
 import suwayomi.tachidesk.server.user.UserType
 import suwayomi.tachidesk.test.ApplicationTest
@@ -62,6 +63,15 @@ class ChapterRevisionDownloadControllerTest : ApplicationTest() {
         // still answered as unauthorized for a caller who may not download anything at all
         assertThrows(UnauthorizedException::class.java) {
             ChapterRevisionController.download.handle(context(revisionId = "not-a-number", user = UserType.Visitor))
+        }
+    }
+
+    @Test
+    fun `an account other than the archive owner is refused before the address is parsed`() {
+        listOf(UserType.User(2, emptyList()), UserType.Admin(2)).forEach { user ->
+            assertThrows(ForbiddenException::class.java) {
+                ChapterRevisionController.download.handle(context(revisionId = "not-a-number", user = user))
+            }
         }
     }
 

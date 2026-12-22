@@ -27,6 +27,7 @@ import suwayomi.tachidesk.manga.model.table.ChapterRevisionComparisonPageTable
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionComparisonTable
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionTable
 import suwayomi.tachidesk.server.ApplicationDirs
+import suwayomi.tachidesk.server.user.ForbiddenException
 import suwayomi.tachidesk.server.user.UnauthorizedException
 import suwayomi.tachidesk.server.user.UserType
 import suwayomi.tachidesk.test.ApplicationTest
@@ -76,6 +77,18 @@ class ChapterRevisionControllerTest : ApplicationTest() {
         // would otherwise be refused is still answered as unauthorized for a caller who may not ask at all
         assertThrows(UnauthorizedException::class.java) {
             ChapterRevisionController.comparisonPage.handle(context(revisionId = "not-a-number", user = UserType.Visitor))
+        }
+    }
+
+    @Test
+    fun `an account other than the archive owner is refused`() {
+        listOf(UserType.User(2, emptyList()), UserType.Admin(2)).forEach { user ->
+            assertThrows(ForbiddenException::class.java) {
+                ChapterRevisionController.comparisonThumbnail.handle(context(user = user))
+            }
+            assertThrows(ForbiddenException::class.java) {
+                ChapterRevisionController.comparisonPage.handle(context(user = user))
+            }
         }
     }
 

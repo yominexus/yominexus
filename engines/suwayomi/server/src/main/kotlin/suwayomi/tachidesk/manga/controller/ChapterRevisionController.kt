@@ -26,6 +26,7 @@ import suwayomi.tachidesk.server.JavalinSetup.getAttribute
 import suwayomi.tachidesk.server.serverConfig
 import suwayomi.tachidesk.server.settings.userConfig
 import suwayomi.tachidesk.server.settings.value
+import suwayomi.tachidesk.server.user.requireArchiveOwner
 import suwayomi.tachidesk.server.user.requireUser
 import suwayomi.tachidesk.server.util.handler
 import suwayomi.tachidesk.server.util.pathParam
@@ -85,13 +86,14 @@ object ChapterRevisionController {
                 }
             },
             behaviorOf = { ctx, revisionId, ordinal, side ->
-                ctx.getAttribute(Attribute.TachideskUser).requireUser()
+                ctx.getAttribute(Attribute.TachideskUser).requireArchiveOwner()
                 val address = comparisonMediaAddress(revisionId, ordinal, side)
                 serve(ctx, address) { media.thumbnail(it.revisionId, it.ordinal, it.side) }
             },
             withResults = {
                 image(HttpStatus.OK)
                 httpCode(HttpStatus.BAD_REQUEST)
+                httpCode(HttpStatus.FORBIDDEN)
                 httpCode(HttpStatus.NOT_FOUND)
                 httpCode(HttpStatus.CONFLICT)
             },
@@ -112,13 +114,14 @@ object ChapterRevisionController {
                 }
             },
             behaviorOf = { ctx, revisionId, ordinal, side ->
-                ctx.getAttribute(Attribute.TachideskUser).requireUser()
+                ctx.getAttribute(Attribute.TachideskUser).requireArchiveOwner()
                 val address = comparisonMediaAddress(revisionId, ordinal, side)
                 serve(ctx, address) { media.page(it.revisionId, it.ordinal, it.side) }
             },
             withResults = {
                 image(HttpStatus.OK)
                 httpCode(HttpStatus.BAD_REQUEST)
+                httpCode(HttpStatus.FORBIDDEN)
                 httpCode(HttpStatus.NOT_FOUND)
                 httpCode(HttpStatus.CONFLICT)
             },
@@ -142,7 +145,7 @@ object ChapterRevisionController {
                 // authentication comes before the address is parsed and before anything is resolved: an
                 // address that would be refused is still refused as unauthorized for a caller who may not
                 // ask for this at all, and nothing about a revision is read until that answer is known
-                ctx.getAttribute(Attribute.TachideskUser).requireUser()
+                ctx.getAttribute(Attribute.TachideskUser).requireArchiveOwner()
                 val id = revisionId.toIntOrNull()?.takeIf { it > 0 } ?: throw NotFoundResponse()
                 val head = ctx.method() == HandlerType.HEAD
 
@@ -158,6 +161,7 @@ object ChapterRevisionController {
                 httpCode(HttpStatus.OK)
                 httpCode(HttpStatus.PARTIAL_CONTENT)
                 httpCode(HttpStatus.TEMPORARY_REDIRECT)
+                httpCode(HttpStatus.FORBIDDEN)
                 httpCode(HttpStatus.NOT_FOUND)
                 httpCode(HttpStatus.METHOD_NOT_ALLOWED)
                 httpCode(HttpStatus.CONFLICT)
