@@ -12,11 +12,11 @@ Import the server as a squashed subtree and the WebUI as a pinned snapshot. Brin
 
 Build the bundled WebUI and server JAR from these sources without changing GraphQL or data formats. Validate the clean-checkout build and start it with an empty, isolated application root. Keep the existing stack untouched.
 
-The server pins the Android stub repository to upstream commit `3983289d9481a8ba99c0b16350b27f41364906a2`. The moving `android-jar` branch has since removed `Configuration`, `Resources`, and `RenderProcessGoneDetail` while keeping the Maven version at `1.0.0`. The imported server still relies on the stub JAR for those classes.
+The original baseline pinned the Android stub repository to upstream commit `3983289d9481a8ba99c0b16350b27f41364906a2`. The moving `android-jar` branch has since removed `Configuration`, `Resources`, and `RenderProcessGoneDetail` while keeping the Maven version at `1.0.0`. The original server relied on the stub JAR for those classes.
 
 ## Upstream reconciliation
 
-Reconcile the three Suwayomi components after the pinned baseline passes and before extracting the archive core. Compare each fork with its own upstream from their actual merge base. The first merge preview used isolated repositories and did not change the source checkouts.
+Reconcile the three Suwayomi components after the pinned baseline passes and before extracting the archive core. Compare each fork with its own upstream from their actual merge base. The merge was reconciled in isolated worktrees. The source checkouts are unchanged.
 
 | Component | Upstream tip | Fork / upstream commits since divergence | Conflicting files |
 | --- | --- | ---: | ---: |
@@ -26,7 +26,11 @@ Reconcile the three Suwayomi components after the pinned baseline passes and bef
 
 1. Reconcile Server first. Keep the fork's backup and chapter discovery behavior and reconcile the overlapping Android compatibility and WebView changes. Upstream migrations `M0065` through `M0069` overlap the fork's applied archive migrations. The upload-date and chapter-index backports (`M0081` and `M0083`) match upstream after renumbering. The user migration (`M0082`) differs and preserves admin-owned archive enrollment. Keep that migration intact and reconcile upstream fixes forward. Append the new Koreader hash and stub-source changes without reusing applied versions. Verify the stub JAR against the reconciled source rather than carrying the baseline pin forward blindly.
 2. Reconcile WebUI against that server. Resolve the GraphQL operations and regenerate the clients from the reconciled schema instead of hand-merging generated files. Run lint, type checking, and the bundled app smoke test.
-3. Reconcile the imported Docker image inputs only. Preserve local JAR packaging and compare startup behavior. An upstream PostgreSQL tag bump does not migrate the private deployment.
+3. Reconcile the imported Docker image inputs only. The image follows upstream's Temurin 25.0.5.1_2 pins and native memory defaults. It keeps local JAR packaging, the existing Xvfb launcher, and the fork's configuration mappings. The upstream PostgreSQL tag bump is outside this image and does not migrate the private deployment.
+
+The reconciled server uses Android stub repository commit `adb5578fe47f7098b861386635b53e5dec32ea46`, keeping the upstream Maven coordinate at `1.0.0`. The archive download and comparison routes remain. Legacy REST routes removed by upstream are not restored when their functionality has moved to GraphQL.
+
+The reconciled server started against fresh H2 data and against H2 data created by the baseline JAR. The WebUI's GraphQL types were regenerated from its running schema. WebUI lint, typecheck, and production build passed. The bundled JAR smoke test and 28 focused server regression tests passed. The image pins were checked against the registry. Docker runtime, PostgreSQL, and the live private integrations were not validated.
 
 Prowl remains independently maintained. Reconciliation does not import the private deployment or change its running services.
 
