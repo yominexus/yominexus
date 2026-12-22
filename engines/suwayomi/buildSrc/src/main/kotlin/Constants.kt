@@ -9,11 +9,8 @@ import java.io.BufferedReader
 
 const val MainClass = "suwayomi.tachidesk.MainKt"
 
-// commits of the Suwayomi-Server history that was squashed on import, keeps the version increasing
-private const val ImportedCommitCount = 2571
-
 // should be bumped with each stable release
-val getTachideskVersion = { "v2.4.${ImportedCommitCount + getCommitCount().toInt()}" }
+val getTachideskVersion = { "v2.4.${getCommitCount()}" }
 
 val webUIRevisionTag = "r3518"
 
