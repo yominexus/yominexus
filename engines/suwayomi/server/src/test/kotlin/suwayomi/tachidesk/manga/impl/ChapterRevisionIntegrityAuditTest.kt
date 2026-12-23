@@ -33,6 +33,7 @@ import suwayomi.tachidesk.manga.model.table.ChapterRevisionRollbackTable
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionTable
 import suwayomi.tachidesk.manga.model.table.ChapterTable
 import suwayomi.tachidesk.manga.model.table.MangaTable
+import suwayomi.tachidesk.server.serverConfig
 import suwayomi.tachidesk.test.ApplicationTest
 import suwayomi.tachidesk.test.clearTables
 import suwayomi.tachidesk.test.createLibraryManga
@@ -46,6 +47,7 @@ import yominexus.core.ChapterRevisionArchiveArtifact
 import yominexus.core.ChapterRevisionArchiveArtifacts
 import yominexus.core.ChapterRevisionDisposition
 import yominexus.core.ChapterRevisionIntegrityState
+import yominexus.core.RcloneArchiveIntegrityVerifier
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -137,6 +139,19 @@ class ChapterRevisionIntegrityAuditTest : ApplicationTest() {
         }
 
     private fun revision(id: Int) = ChapterRevision.getRevision(id)!!
+
+    private fun unconfiguredProcessor() = ChapterRevisionIntegrityAuditProcessor(verifier = { ArchiveIntegrityVerifier.NOT_CONFIGURED })
+
+    @Test
+    fun `the worker asks the configured remote`() {
+        assertEquals(ArchiveIntegrityVerifier.NOT_CONFIGURED, ChapterRevisionIntegrityAuditExecutor.configuredVerifier())
+        serverConfig.archiveRcloneRemote.value = "remote:archive"
+        try {
+            assertTrue(ChapterRevisionIntegrityAuditExecutor.configuredVerifier() is RcloneArchiveIntegrityVerifier)
+        } finally {
+            serverConfig.archiveRcloneRemote.value = ""
+        }
+    }
 
     /** Starts a run and drives it to completion with [verifier], returning the run's id. */
     private suspend fun runAudit(
@@ -429,6 +444,7 @@ class ChapterRevisionIntegrityAuditTest : ApplicationTest() {
         var claims = 0
         val unconfigured =
             ChapterRevisionIntegrityAuditLoop(
+                processor = unconfiguredProcessor(),
                 verifierConfigured = { false },
                 claim = {
                     claims++
@@ -443,6 +459,7 @@ class ChapterRevisionIntegrityAuditTest : ApplicationTest() {
 
         val configured =
             ChapterRevisionIntegrityAuditLoop(
+                processor = unconfiguredProcessor(),
                 verifierConfigured = { true },
                 claim = {
                     claims++
@@ -523,6 +540,7 @@ class ChapterRevisionIntegrityAuditTest : ApplicationTest() {
 
         val loop =
             ChapterRevisionIntegrityAuditLoop(
+                processor = unconfiguredProcessor(),
                 now = { clock },
                 scheduledTick = { throw IllegalStateException("the database is unreachable") },
             )
@@ -575,6 +593,7 @@ class ChapterRevisionIntegrityAuditTest : ApplicationTest() {
         // builds the loop with the interval and backoff it asserts instead of relying on the defaults
         val loop =
             ChapterRevisionIntegrityAuditLoop(
+                processor = unconfiguredProcessor(),
                 now = { clock },
                 intervalSeconds = { 100 },
                 deferSeconds = { 30 },
@@ -605,7 +624,7 @@ class ChapterRevisionIntegrityAuditTest : ApplicationTest() {
 
     @Test
     fun `a scheduled audit never runs while the scheduler is disabled`() {
-        val loop = ChapterRevisionIntegrityAuditLoop(now = { clock })
+        val loop = ChapterRevisionIntegrityAuditLoop(processor = unconfiguredProcessor(), now = { clock })
 
         assertFalse(
             loop.drainScheduledTick(

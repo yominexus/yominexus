@@ -14,10 +14,8 @@ import yominexus.core.ArchiveDeletionVerifier
 import yominexus.core.ChapterRevisionDataClass
 import yominexus.core.ChapterRevisionRetentionLoop
 import yominexus.core.ChapterRevisionRetentionProcessor
-import yominexus.core.RcloneArchiveCommitVerifier
 import yominexus.core.verificationLeaseSeconds
 import java.io.File
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * Single, global accepted-revision retention worker.
@@ -48,18 +46,7 @@ object ChapterRevisionRetentionExecutor {
     }
 
     private fun configuredAbsenceVerifier(): ArchiveDeletionVerifier {
-        val remote = serverConfig.archiveRcloneRemote.value
-        if (remote.isBlank()) {
-            return ArchiveDeletionVerifier.NOT_CONFIGURED
-        }
-
-        val verifier =
-            RcloneArchiveCommitVerifier(
-                executable = serverConfig.archiveRcloneExecutable.value,
-                remoteRoot = remote,
-                timeout = serverConfig.archiveVerificationTimeoutSeconds.value.seconds,
-            )
-
+        val verifier = ArchiveRemote.verifier() ?: return ArchiveDeletionVerifier.NOT_CONFIGURED
         return ArchiveDeletionVerifier { artifact -> verifier.verifyAbsent(artifact) }
     }
 

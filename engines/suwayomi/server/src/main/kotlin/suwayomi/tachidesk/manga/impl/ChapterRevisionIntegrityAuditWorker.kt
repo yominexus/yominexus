@@ -19,6 +19,7 @@ import yominexus.core.ChapterRevisionArchiveArtifact
 import yominexus.core.ChapterRevisionDataClass
 import yominexus.core.ChapterRevisionIntegrityState
 import yominexus.core.ChapterRevisionWorkerLoop
+import yominexus.core.RcloneArchiveIntegrityVerifier
 import yominexus.core.waitMillisUntil
 import java.time.Instant
 
@@ -67,7 +68,7 @@ sealed interface ChapterIntegrityAuditOutcome {
  * rclone installation.
  */
 class ChapterRevisionIntegrityAuditProcessor(
-    private val verifier: () -> ArchiveIntegrityVerifier = { ArchiveIntegrityVerifier.NOT_CONFIGURED },
+    private val verifier: () -> ArchiveIntegrityVerifier,
     private val loadRevision: (Int) -> ChapterRevisionDataClass? = { revisionId -> ChapterRevision.getRevision(revisionId) },
 ) {
     suspend fun process(claim: ChapterRevisionIntegrityAudit.Claim): ChapterIntegrityAuditOutcome {
@@ -202,9 +203,9 @@ class ChapterRevisionIntegrityAuditProcessor(
  * the honest answer, rather than recording findings nobody verified.
  */
 class ChapterRevisionIntegrityAuditLoop(
-    private val processor: ChapterRevisionIntegrityAuditProcessor = ChapterRevisionIntegrityAuditProcessor(),
+    private val processor: ChapterRevisionIntegrityAuditProcessor,
     private val enabled: () -> Boolean = { serverConfig.chapterIntegrityAuditEnabled.value },
-    private val verifierConfigured: () -> Boolean = { serverConfig.archiveRcloneRemote.value.isNotBlank() },
+    private val verifierConfigured: () -> Boolean = { ArchiveRemote.isConfigured },
     private val intervalSeconds: () -> Long = { serverConfig.chapterIntegrityAuditIntervalDays.value.toLong() * SECONDS_PER_DAY },
     newestPerManga: () -> Int = { serverConfig.chapterIntegrityAuditRecentRevisions.value },
     private val deferSeconds: () -> Long = { serverConfig.chapterIntegrityAuditRetrySeconds.value.toLong() },
@@ -414,7 +415,12 @@ private const val SECONDS_PER_DAY = 86_400L
  * has to know how the schedule is stored or how a revision is checked.
  */
 object ChapterRevisionIntegrityAuditExecutor {
-    private val loop by lazy { ChapterRevisionIntegrityAuditLoop() }
+    private val loop by lazy {
+        ChapterRevisionIntegrityAuditLoop(processor = ChapterRevisionIntegrityAuditProcessor(verifier = { configuredVerifier() }))
+    }
+
+    internal fun configuredVerifier(): ArchiveIntegrityVerifier =
+        ArchiveRemote.verifier()?.let { RcloneArchiveIntegrityVerifier(it) } ?: ArchiveIntegrityVerifier.NOT_CONFIGURED
 
     fun start() = loop.start()
 

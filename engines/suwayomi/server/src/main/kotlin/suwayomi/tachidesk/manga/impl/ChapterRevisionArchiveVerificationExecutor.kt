@@ -13,10 +13,8 @@ import uy.kohesive.injekt.injectLazy
 import yominexus.core.ArchiveCommitVerifier
 import yominexus.core.ChapterRevisionArchiveVerificationLoop
 import yominexus.core.ChapterRevisionArchiveVerificationProcessor
-import yominexus.core.RcloneArchiveCommitVerifier
 import yominexus.core.verificationLeaseSeconds
 import java.io.File
-import kotlin.time.Duration.Companion.seconds
 
 /**
  * Single, global remote durability verification worker.
@@ -34,10 +32,10 @@ object ChapterRevisionArchiveVerificationExecutor {
                 ChapterRevisionArchiveVerificationProcessor(
                     store = ChapterRevision,
                     stagingRoot = { File(applicationDirs.archiveStagingRoot) },
-                    verifier = { configuredVerifier() },
+                    verifier = { ArchiveRemote.verifier() ?: ArchiveCommitVerifier.NOT_CONFIGURED },
                     onActivated = { ChapterRevisionPublicationExecutor.notifyWorkAvailable() },
                 ),
-            enabled = { serverConfig.archiveRcloneRemote.value.isNotBlank() },
+            enabled = { ArchiveRemote.isConfigured },
             retryIntervalSeconds = { serverConfig.archiveVerificationRetrySeconds.value.toLong() },
             leaseSeconds = {
                 verificationLeaseSeconds(
@@ -45,19 +43,6 @@ object ChapterRevisionArchiveVerificationExecutor {
                     commandTimeoutSeconds = serverConfig.archiveVerificationTimeoutSeconds.value.toLong(),
                 )
             },
-        )
-    }
-
-    private fun configuredVerifier(): ArchiveCommitVerifier {
-        val remote = serverConfig.archiveRcloneRemote.value
-        if (remote.isBlank()) {
-            return ArchiveCommitVerifier.NOT_CONFIGURED
-        }
-
-        return RcloneArchiveCommitVerifier(
-            executable = serverConfig.archiveRcloneExecutable.value,
-            remoteRoot = remote,
-            timeout = serverConfig.archiveVerificationTimeoutSeconds.value.seconds,
         )
     }
 
