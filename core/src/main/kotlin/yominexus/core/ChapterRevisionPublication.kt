@@ -28,7 +28,7 @@ fun publicationTemporaryFile(
 ): File =
     File(
         destination.parentFile,
-        ".${destination.name}.${revision.candidateKey}.${revision.id}.${revision.publicationAttempts}.tmp",
+        ".${revision.candidateKey}.${revision.id}.${revision.publicationAttempts}.tmp",
     )
 
 /** Raised when the bytes published into the active library view do not match what was accepted. */
@@ -41,9 +41,10 @@ class ChapterRevisionPublicationConflictException(
  *
  * The copy source is the immutable, remotely-confirmed CBZ under `revisions/<candidateKey>`, never
  * the local staging copy, so only content whose durability was confirmed can become visible. The
- * copy is written beside its destination and verified before it atomically replaces it, so a reader
- * never observes a half-written chapter and a failed attempt leaves the previous active copy in
- * place.
+ * library copy holds the same pages plus a `ComicInfo.xml`, so its digest differs from the archived
+ * one. It is written beside its destination and verified before it atomically replaces it, so a
+ * reader never observes a half-written chapter and a failed attempt leaves the previous active copy
+ * in place.
  *
  * Publication is generic: it emits a durable post-publication event and knows nothing about who
  * consumes it.
@@ -52,6 +53,7 @@ class ChapterRevisionPublicationProcessor(
     private val store: ChapterRevisionStore,
     private val events: ChapterPublicationEvents,
     private val archiveRoot: () -> File,
+    private val catalog: ChapterLibraryCatalog,
     /**
      * Called after a publication committed, outside any transaction.
      *
@@ -78,7 +80,7 @@ class ChapterRevisionPublicationProcessor(
         }
     }
 
-    private fun publish(
+    private suspend fun publish(
         claimed: ChapterRevisionDataClass,
         now: Long,
     ): Boolean {
@@ -101,21 +103,30 @@ class ChapterRevisionPublicationProcessor(
 
         val root = archiveRoot()
         val source = ChapterRevisionArchiveArtifacts.cbzFile(root, claimed.candidateKey)
-        val relativeActivePath = ChapterRevisionLibrary.relativeCbzPath(mangaId, claimed.chapterKey)
-        val destination = ChapterRevisionLibrary.cbzFile(root, mangaId, claimed.chapterKey)
+        if (!source.isFile) {
+            throw IOException("the archived copy of the revision is missing: ${source.path}")
+        }
+        val archived = ChapterRevisionArchiveArtifacts.digestOf(source)
+        if (archived.sha256 != expectedHash || archived.size != expectedSize) {
+            throw ChapterRevisionPublicationConflictException(
+                "the archived copy of revision ${claimed.id} does not match its recorded digest",
+            )
+        }
+
+        val entry = catalog.entryFor(claimed)
+        val knownPaths = store.libraryPaths(mangaId, claimed.chapterKey)
+        val relativeActivePath =
+            ChapterRevisionLibrary.relativeCbzPath(claimed.chapterKey, entry, knownPaths) { path ->
+                store.isLibraryPathTaken(path, claimed.chapterKey)
+            }
+        val previousPaths = knownPaths[claimed.chapterKey].orEmpty() - relativeActivePath
+        val destination = File(root, relativeActivePath)
         val temporary = publicationTemporaryFile(destination, claimed)
 
         try {
             temporary.parentFile?.mkdirs()
             temporary.delete()
-            copy(source, temporary)
-
-            val copied = ChapterRevisionArchiveArtifacts.digestOf(temporary)
-            if (copied.sha256 != expectedHash || copied.size != expectedSize) {
-                throw ChapterRevisionPublicationConflictException(
-                    "the archived copy of revision ${claimed.id} does not match its recorded digest",
-                )
-            }
+            val written = ChapterRevisionCbz.writeLibraryCopy(source, entry.comicInfo, temporary)
 
             val published =
                 store.publishActiveCopy(
@@ -124,7 +135,14 @@ class ChapterRevisionPublicationProcessor(
                     now = now,
                     replaceActiveCopy = {
                         ChapterRevisionStaging.moveAtomicallyReplacing(temporary, destination)
-                        ChapterRevisionArchiveArtifacts.digestOf(destination)
+                        val landed = ChapterRevisionArchiveArtifacts.digestOf(destination)
+                        if (landed != written) {
+                            throw ChapterRevisionPublicationConflictException(
+                                "the published copy of revision ${claimed.id} does not match what was written",
+                            )
+                        }
+                        previousPaths.forEach { ChapterRevisionLibrary.deleteCopy(root, it) }
+                        landed
                     },
                     onPublished = { revision, replacedActiveCbzPath ->
                         events.recordPublished(revision, replacedActiveCbzPath, now)
@@ -141,17 +159,6 @@ class ChapterRevisionPublicationProcessor(
             // no-op once the temporary file became the destination
             temporary.delete()
         }
-    }
-
-    private fun copy(
-        source: File,
-        target: File,
-    ) {
-        if (!source.isFile) {
-            throw IOException("the archived copy of the revision is missing: ${source.path}")
-        }
-
-        source.inputStream().use { input -> target.outputStream().use { output -> input.copyTo(output) } }
     }
 }
 

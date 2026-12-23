@@ -12,11 +12,14 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
+import java.security.DigestOutputStream
 import java.security.MessageDigest
 import java.time.LocalDateTime
 import java.util.zip.CRC32
 import java.util.zip.Deflater
 import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 
 /** Ordered per-page content fingerprint persisted in the archive manifest. */
@@ -348,42 +351,6 @@ object ChapterRevisionArchiveArtifacts {
 }
 
 /**
- * Layout of the active library view inside the archive root.
- *
- * Only the active revision of a chapter is ever copied here, so a reader-facing library (Komga,
- * Kavita, a plain reader) sees exactly one file per chapter. The path is derived from internal ids
- * only - the manga row id and the immutable chapter identity key - so renaming a series or editing a
- * chapter title can never move or orphan an already published file, and a replacement always lands
- * on the same destination. Display names carry no identity and are therefore never used here.
- */
-object ChapterRevisionLibrary {
-    /** sub-directory of the archive root that holds the active, reader-visible copies */
-    const val ROOT_DIR_NAME = "library"
-
-    private val chapterKeyPattern = Regex("[0-9a-f]{64}")
-
-    /** Portable, host independent location of a chapter inside the active library view. */
-    fun relativeDirectory(mangaId: Int): String {
-        require(mangaId > 0) { "Invalid manga id for an active library path: $mangaId" }
-        return "$ROOT_DIR_NAME/manga-$mangaId"
-    }
-
-    fun relativeCbzPath(
-        mangaId: Int,
-        chapterKey: String,
-    ): String {
-        require(chapterKeyPattern.matches(chapterKey)) { "Invalid chapter identity key: $chapterKey" }
-        return "${relativeDirectory(mangaId)}/$chapterKey.cbz"
-    }
-
-    fun cbzFile(
-        archiveRoot: File,
-        mangaId: Int,
-        chapterKey: String,
-    ): File = File(archiveRoot, relativeCbzPath(mangaId, chapterKey))
-}
-
-/**
  * Deterministic CBZ writer.
  *
  * Page order is the staged file name order, entries carry a fixed timestamp and are stored
@@ -391,6 +358,8 @@ object ChapterRevisionLibrary {
  * archive treat an existing artifact as idempotent by comparing its digest.
  */
 object ChapterRevisionCbz {
+    const val COMIC_INFO_NAME = "ComicInfo.xml"
+
     private const val FIXED_TIME_YEAR = 1980
     private const val FIXED_TIME_MONTH = 1
     private const val FIXED_TIME_DAY = 1
@@ -406,28 +375,57 @@ object ChapterRevisionCbz {
         val digest = MessageDigest.getInstance("SHA-256")
 
         output.outputStream().use { fileOutput ->
-            val digestOutput = java.security.DigestOutputStream(fileOutput, digest)
+            val digestOutput = DigestOutputStream(fileOutput, digest)
 
             ZipOutputStream(digestOutput).use { zip ->
                 // images are already compressed, so storing them keeps the output deterministic
                 zip.setLevel(Deflater.NO_COMPRESSION)
 
-                pages.forEach { page ->
-                    val entry = ZipEntry(page.name)
-                    entry.method = ZipEntry.STORED
-                    entry.size = page.length()
-                    entry.compressedSize = page.length()
-                    entry.crc = crc32Of(page)
-                    entry.setTimeLocal(FIXED_TIME)
-
-                    zip.putNextEntry(entry)
-                    page.inputStream().use { input -> input.copyTo(zip) }
-                    zip.closeEntry()
-                }
+                pages.forEach { page -> zip.store(page.name, page.length(), crc32Of(page)) { page.inputStream() } }
             }
         }
 
         return ChapterRevisionArtifactDigest(output.length(), digest.digest().toHex())
+    }
+
+    /** Copies the pages of [source] into [output] unchanged and adds [comicInfo] for library servers. */
+    fun writeLibraryCopy(
+        source: File,
+        comicInfo: ByteArray,
+        output: File,
+    ): ChapterRevisionArtifactDigest {
+        val digest = MessageDigest.getInstance("SHA-256")
+
+        ZipFile(source).use { archive ->
+            ZipOutputStream(DigestOutputStream(output.outputStream(), digest)).use { zip ->
+                zip.setLevel(Deflater.NO_COMPRESSION)
+                archive.entries().asSequence().forEach { entry ->
+                    zip.store(entry.name, entry.size, entry.crc) { archive.getInputStream(entry) }
+                }
+                val crc = CRC32().apply { update(comicInfo) }.value
+                zip.store(COMIC_INFO_NAME, comicInfo.size.toLong(), crc) { comicInfo.inputStream() }
+            }
+        }
+
+        return ChapterRevisionArtifactDigest(output.length(), digest.digest().toHex())
+    }
+
+    private fun ZipOutputStream.store(
+        name: String,
+        size: Long,
+        crc: Long,
+        open: () -> InputStream,
+    ) {
+        val entry = ZipEntry(name)
+        entry.method = ZipEntry.STORED
+        entry.size = size
+        entry.compressedSize = size
+        entry.crc = crc
+        entry.setTimeLocal(FIXED_TIME)
+
+        putNextEntry(entry)
+        open().use { input -> input.copyTo(this) }
+        closeEntry()
     }
 
     /** SHA-256 and size of an existing artifact. */

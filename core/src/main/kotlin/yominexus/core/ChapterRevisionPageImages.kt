@@ -244,7 +244,8 @@ object ChapterRevisionPageImages {
      * reader and the single-page reader refuse exactly the same archives for exactly the same reasons.
      */
     private fun orderedEntries(zip: ZipFile): List<ZipEntry> {
-        val entries = zip.entries().toList().filter { !it.isDirectory }
+        // the library copy of a chapter also carries metadata, which is not a page
+        val entries = zip.entries().toList().filter { !it.isDirectory && it.name != ChapterRevisionCbz.COMIC_INFO_NAME }
         if (entries.isEmpty()) {
             throw ChapterRevisionPageAccessException("the archived chapter does not have any pages")
         }

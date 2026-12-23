@@ -66,7 +66,6 @@ import yominexus.core.ChapterRevisionDiscoveryReason
 import yominexus.core.ChapterRevisionDisposition
 import yominexus.core.ChapterRevisionIntegrityState
 import yominexus.core.ChapterRevisionMetadataField
-import yominexus.core.ChapterRevisionPublicationConflictException
 import yominexus.core.ChapterRevisionReviewAction
 import yominexus.core.ChapterRevisionSignalConfidence
 import yominexus.core.ChapterRevisionStore
@@ -1637,6 +1636,33 @@ object ChapterRevision : ChapterRevisionStore {
                 .mapNotNull { (chapterKey, id) -> id.takeIf { promoteToActive(id, chapterKey, now) > 0 } }
         }
 
+    override fun libraryPaths(
+        mangaId: Int,
+        chapterKey: String,
+    ): Map<String, Set<String>> =
+        transaction {
+            ChapterRevisionTable
+                .select(ChapterRevisionTable.chapterKey, ChapterRevisionTable.activeCbzPath)
+                .where {
+                    ChapterRevisionTable.activeCbzPath.isNotNull() and
+                        ((ChapterRevisionTable.manga eq mangaId) or (ChapterRevisionTable.chapterKey eq chapterKey))
+                }.orderBy(ChapterRevisionTable.id to SortOrder.DESC)
+                .groupBy({ it[ChapterRevisionTable.chapterKey] }, { it[ChapterRevisionTable.activeCbzPath]!! })
+                .mapValues { (_, paths) -> paths.toSet() }
+        }
+
+    override fun isLibraryPathTaken(
+        path: String,
+        chapterKey: String,
+    ): Boolean =
+        transaction {
+            ChapterRevisionTable
+                .select(ChapterRevisionTable.id)
+                .where { (ChapterRevisionTable.activeCbzPath eq path) and (ChapterRevisionTable.chapterKey neq chapterKey) }
+                .limit(1)
+                .any()
+        }
+
     /**
      * Publishes [id] as the active copy of its chapter.
      *
@@ -1696,11 +1722,6 @@ object ChapterRevision : ChapterRevisionStore {
                     }.map { it[ChapterRevisionTable.id].value to it[ChapterRevisionTable.activeCbzPath] }
 
             val digest = replaceActiveCopy()
-            if (revision.archiveCbzHash != null && digest.sha256 != revision.archiveCbzHash) {
-                throw ChapterRevisionPublicationConflictException(
-                    "the published copy of revision $id does not match its recorded digest",
-                )
-            }
 
             if (replaced.isNotEmpty()) {
                 ChapterRevisionTable.update({ ChapterRevisionTable.id inList replaced.map { it.first } }) {

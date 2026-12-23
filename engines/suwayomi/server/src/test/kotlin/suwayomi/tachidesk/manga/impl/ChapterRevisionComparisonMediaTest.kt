@@ -27,8 +27,9 @@ import yominexus.core.ChapterAcquisitionState
 import yominexus.core.ChapterArchivePageStream
 import yominexus.core.ChapterArchiveState
 import yominexus.core.ChapterRevisionArchiveArtifacts
+import yominexus.core.ChapterRevisionCbz
 import yominexus.core.ChapterRevisionComparisonState
-import yominexus.core.ChapterRevisionLibrary
+import yominexus.core.ChapterRevisionPageImages
 import yominexus.core.ChapterRevisionStaging
 import yominexus.core.ChapterRevisionThumbnailSide
 import yominexus.core.ChapterRevisionThumbnails
@@ -426,10 +427,10 @@ class ChapterRevisionComparisonMediaTest : ApplicationTest() {
 
     @Test
     fun `a baseline with no immutable copy is served from the active publication copy`() {
-        val activeCbzPath = ChapterRevisionLibrary.relativeCbzPath(mangaId = 1, chapterKey = chapterKey)
+        val activeCbzPath = "library/Source/Series/Chapter 1.cbz"
         val cbz = File(archiveRoot, activeCbzPath)
         val pageBytes = imageBytes("png", 0x556677)
-        writeCbz(cbz, listOf("00001.png" to pageBytes))
+        writeCbz(cbz, listOf("00001.png" to pageBytes, ChapterRevisionCbz.COMIC_INFO_NAME to "<ComicInfo/>".toByteArray()))
 
         val baselineRevisionId = revision(baselineKey, activeCbzPath = activeCbzPath, activeCbzSize = cbz.length())
         val revisionId = revision(candidateKey)
@@ -439,6 +440,7 @@ class ChapterRevisionComparisonMediaTest : ApplicationTest() {
         val served = resolver().page(revisionId, 0, ChapterRevisionThumbnailSide.BASELINE) as ChapterRevisionMediaResolution.Served
 
         assertArrayEquals(pageBytes, bytesOf(served.media))
+        ChapterRevisionPageImages.openArchive(cbz).use { assertEquals(1, it.pages.size, "the metadata is not a page") }
     }
 
     @Test

@@ -142,6 +142,18 @@ interface ChapterRevisionStore {
 
     fun reconcileConfirmedActivations(now: Long = Instant.now().epochSecond): List<Int>
 
+    /** Library paths given to the chapters of a series and to [chapterKey] itself, by chapter key. */
+    fun libraryPaths(
+        mangaId: Int,
+        chapterKey: String,
+    ): Map<String, Set<String>>
+
+    /** True when a chapter other than [chapterKey] was published under [path]. */
+    fun isLibraryPathTaken(
+        path: String,
+        chapterKey: String,
+    ): Boolean
+
     fun publishActiveCopy(
         id: Int,
         relativeActivePath: String,

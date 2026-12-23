@@ -1220,11 +1220,13 @@ Recommended layout:
 
 ```text
 /library/
-  series/
-    chapter-001.cbz
-    chapter-002.cbz
-    chapter-003.cbz
+  Source (EN)/
+    Series/
+      Group_Chapter 1.cbz
+      Group_Chapter 2.cbz
 ```
+
+Implemented state: `library/` holds the active copy of each chapter with a `ComicInfo.xml` added, so its bytes differ from the immutable original under `revisions/`. A chapter keeps the name it was first published under.
 
 CBZ gives:
 

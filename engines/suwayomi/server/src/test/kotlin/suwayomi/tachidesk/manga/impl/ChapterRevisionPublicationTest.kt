@@ -30,15 +30,18 @@ import suwayomi.tachidesk.manga.model.table.ChapterRevisionTable
 import suwayomi.tachidesk.manga.model.table.ChapterTable
 import suwayomi.tachidesk.manga.model.table.MangaTable
 import suwayomi.tachidesk.manga.model.table.toDataClass
+import suwayomi.tachidesk.server.database.migration.M0086_ReadableLibraryNames
 import suwayomi.tachidesk.test.ApplicationTest
 import suwayomi.tachidesk.test.clearTables
 import suwayomi.tachidesk.test.createChapters
 import suwayomi.tachidesk.test.createLibraryManga
 import yominexus.core.ChapterAcquisitionState
 import yominexus.core.ChapterArchiveState
+import yominexus.core.ChapterLibraryEntry
 import yominexus.core.ChapterPublicationState
 import yominexus.core.ChapterRevisionArchiveArtifacts
 import yominexus.core.ChapterRevisionArtifactDigest
+import yominexus.core.ChapterRevisionCbz
 import yominexus.core.ChapterRevisionDisposition
 import yominexus.core.ChapterRevisionLibrary
 import yominexus.core.ChapterRevisionPublicationLoop
@@ -51,13 +54,17 @@ import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.zip.ZipFile
 
 class ChapterRevisionPublicationTest : ApplicationTest() {
     private lateinit var archiveRoot: File
     private val processor get() =
-        ChapterRevisionPublicationProcessor(store = ChapterRevision, events = ChapterRevisionPublicationEvents, archiveRoot = {
-            archiveRoot
-        })
+        ChapterRevisionPublicationProcessor(
+            store = ChapterRevision,
+            events = ChapterRevisionPublicationEvents,
+            archiveRoot = { archiveRoot },
+            catalog = SuwayomiChapterLibrary,
+        )
 
     @BeforeEach
     fun setUp() {
@@ -67,6 +74,38 @@ class ChapterRevisionPublicationTest : ApplicationTest() {
 
     private fun sha256(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it.toInt() and 0xFF) }
+
+    /** A CBZ with one page holding [page], the way the archive stores a chapter. */
+    private fun cbz(page: String): ByteArray {
+        val file = File(archiveRoot, "page-source/00001.png")
+        file.parentFile.mkdirs()
+        file.writeText(page)
+        val output = File(archiveRoot, "page-source/chapter.cbz")
+        ChapterRevisionCbz.write(listOf(file), output)
+        return output.readBytes().also { output.parentFile.deleteRecursively() }
+    }
+
+    private fun entriesOf(file: File): Map<String, ByteArray> =
+        ZipFile(file).use { zip -> zip.entries().toList().associate { it.name to zip.getInputStream(it).readBytes() } }
+
+    /** The library copy keeps every page of the archived chapter and only adds the metadata. */
+    private fun assertPublished(
+        archived: ByteArray,
+        copy: File,
+    ) {
+        val source = File(archiveRoot, "expected.cbz").apply { writeBytes(archived) }
+        val pages = entriesOf(source).also { source.delete() }
+        val published = entriesOf(copy)
+        assertEquals(pages.keys + ChapterRevisionCbz.COMIC_INFO_NAME, published.keys)
+        pages.forEach { (name, bytes) -> assertArrayEquals(bytes, published[name]) }
+    }
+
+    private fun libraryFiles(): List<String> =
+        File(archiveRoot, ChapterRevisionLibrary.ROOT_DIR_NAME)
+            .walk()
+            .filter { it.isFile }
+            .map { it.relativeTo(archiveRoot).invariantSeparatorsPath }
+            .toList()
 
     private data class Seeded(
         val mangaId: Int,
@@ -161,13 +200,15 @@ class ChapterRevisionPublicationTest : ApplicationTest() {
         return id
     }
 
-    private fun activeCopyFile(seeded: Seeded): File = ChapterRevisionLibrary.cbzFile(archiveRoot, seeded.mangaId, seeded.chapterKey)
+    private fun activeCopyFile(id: Int): File = File(archiveRoot, ChapterRevision.getRevision(id)!!.activeCbzPath!!)
+
+    private fun publishNext(now: Long) = runBlocking { processor.process(ChapterRevision.claimNextPublication()!!, now) }
 
     private fun publicationState(id: Int): ChapterPublicationState = ChapterRevision.getRevision(id)!!.publicationState
 
     @Test
-    fun `publishes the exact confirmed bytes into the library view and records an event`() {
-        val bytes = "confirmed chapter bytes".toByteArray()
+    fun `publishes the confirmed pages into the library view and records an event`() {
+        val bytes = cbz("confirmed chapter bytes")
         val seeded = seedConfirmedActiveRevision("PUBLISH_OK", bytes)
 
         val claimed = ChapterRevision.claimNextPublication(now = 2000)!!
@@ -180,10 +221,10 @@ class ChapterRevisionPublicationTest : ApplicationTest() {
         val published = ChapterRevision.getRevision(seeded.revisionId)!!
         assertEquals(ChapterPublicationState.PUBLISHED, published.publicationState)
         assertNotNull(published.publishedAt)
-        assertEquals(sha256(bytes), published.activeCbzHash)
-        assertEquals(bytes.size.toLong(), published.activeCbzSize)
-
-        assertArrayEquals(bytes, activeCopyFile(seeded).readBytes(), "the library copy must be the exact archived bytes")
+        val copy = activeCopyFile(seeded.revisionId)
+        assertEquals(sha256(copy.readBytes()), published.activeCbzHash)
+        assertEquals(copy.length(), published.activeCbzSize)
+        assertPublished(bytes, copy)
 
         // the published event is durable and, with no listener, is delivered immediately in-process
         val event =
@@ -198,7 +239,7 @@ class ChapterRevisionPublicationTest : ApplicationTest() {
 
     @Test
     fun `refuses to publish a copy whose bytes do not match the recorded digest`() {
-        val bytes = "real bytes".toByteArray()
+        val bytes = cbz("real bytes")
         val seeded = seedConfirmedActiveRevision("PUBLISH_HASH_MISMATCH", bytes)
         transaction {
             ChapterRevisionTable.update({ ChapterRevisionTable.id eq seeded.revisionId }) {
@@ -213,12 +254,12 @@ class ChapterRevisionPublicationTest : ApplicationTest() {
         val failed = ChapterRevision.getRevision(seeded.revisionId)!!
         assertEquals(ChapterPublicationState.PUBLICATION_FAILED, failed.publicationState)
         assertNotNull(failed.publicationLastError)
-        assertFalse(activeCopyFile(seeded).exists(), "a mismatching copy must never become the active chapter")
+        assertTrue(libraryFiles().isEmpty(), "a mismatching copy must never become the active chapter")
     }
 
     @Test
     fun `refuses to publish a copy whose size does not match`() {
-        val bytes = "sized bytes".toByteArray()
+        val bytes = cbz("sized bytes")
         val seeded = seedConfirmedActiveRevision("PUBLISH_SIZE_MISMATCH", bytes)
         transaction {
             ChapterRevisionTable.update({ ChapterRevisionTable.id eq seeded.revisionId }) { it[archiveCbzSize] = bytes.size.toLong() + 1 }
@@ -227,18 +268,18 @@ class ChapterRevisionPublicationTest : ApplicationTest() {
         runBlocking { processor.process(ChapterRevision.claimNextPublication()!!, now = 3000) }
 
         assertEquals(ChapterPublicationState.PUBLICATION_FAILED, publicationState(seeded.revisionId))
-        assertFalse(activeCopyFile(seeded).exists())
+        assertTrue(libraryFiles().isEmpty())
     }
 
     @Test
     fun `a missing archived copy fails the publication instead of writing a partial file`() {
-        val seeded = seedConfirmedActiveRevision("PUBLISH_MISSING", "bytes".toByteArray())
+        val seeded = seedConfirmedActiveRevision("PUBLISH_MISSING", cbz("bytes"))
         assertTrue(ChapterRevisionArchiveArtifacts.cbzFile(archiveRoot, seeded.candidateKey).delete())
 
         runBlocking { processor.process(ChapterRevision.claimNextPublication()!!, now = 3000) }
 
         assertEquals(ChapterPublicationState.PUBLICATION_FAILED, publicationState(seeded.revisionId))
-        assertFalse(activeCopyFile(seeded).exists())
+        assertTrue(libraryFiles().isEmpty())
     }
 
     @Test
@@ -287,15 +328,15 @@ class ChapterRevisionPublicationTest : ApplicationTest() {
             return id
         }
 
-        val firstBytes = "first revision".toByteArray()
+        val firstBytes = cbz("first revision")
         val firstId = addConfirmedRevision("a", firstBytes)
-        val chapterKey = ChapterRevision.getRevision(firstId)!!.chapterKey
         assertTrue(ChapterRevision.review(listOf(firstId), ChapterRevisionReviewAction.ACCEPT_CANDIDATE, now = 2500).isNotEmpty())
         runBlocking { processor.process(ChapterRevision.claimNextPublication()!!, now = 3000) }
         assertEquals(ChapterPublicationState.PUBLISHED, publicationState(firstId))
+        val firstCopy = activeCopyFile(firstId)
 
         // accept a newer revision: the first one becomes superseded but stays published for now
-        val secondBytes = "second revision".toByteArray()
+        val secondBytes = cbz("second revision")
         val secondId = addConfirmedRevision("b", secondBytes)
         ChapterRevision.review(listOf(secondId), ChapterRevisionReviewAction.ACCEPT_CANDIDATE, now = 4000)
         assertEquals(ChapterRevisionDisposition.SUPERSEDED, ChapterRevision.getRevision(firstId)!!.disposition)
@@ -308,16 +349,18 @@ class ChapterRevisionPublicationTest : ApplicationTest() {
             publicationState(firstId),
             "the replaced revision must be demoted once its bytes are overwritten",
         )
-        assertArrayEquals(secondBytes, ChapterRevisionLibrary.cbzFile(archiveRoot, mangaId, chapterKey).readBytes())
+        assertEquals(firstCopy, activeCopyFile(secondId), "a renamed chapter keeps its file, and with it its reading progress")
+        assertEquals(1, libraryFiles().size)
+        assertPublished(secondBytes, firstCopy)
         assertNull(ChapterRevision.getRevision(firstId)!!.activeChapterKey)
     }
 
     @Test
     fun `a stale worker can never overwrite the active copy of a newer revision`() {
-        val bytes = "active bytes".toByteArray()
+        val bytes = cbz("active bytes")
         val seeded = seedConfirmedActiveRevision("PUBLISH_FENCE", bytes)
         runBlocking { processor.process(ChapterRevision.claimNextPublication()!!, now = 3000) }
-        val publishedFile = activeCopyFile(seeded)
+        val publishedFile = activeCopyFile(seeded.revisionId)
         val publishedDigest = sha256(publishedFile.readBytes())
 
         // the revision stopped being active (as a newer acceptance would do) but a claim is still out
@@ -333,7 +376,7 @@ class ChapterRevisionPublicationTest : ApplicationTest() {
         val result =
             ChapterRevision.publishActiveCopy(
                 id = seeded.revisionId,
-                relativeActivePath = ChapterRevisionLibrary.relativeCbzPath(seeded.mangaId, seeded.chapterKey),
+                relativeActivePath = "library/other.cbz",
                 now = 6000,
                 replaceActiveCopy = {
                     replaced.set(true)
@@ -348,7 +391,7 @@ class ChapterRevisionPublicationTest : ApplicationTest() {
 
     @Test
     fun `recovers a publication a shutdown left in flight and republishes it`() {
-        val bytes = "recovered".toByteArray()
+        val bytes = cbz("recovered")
         val seeded = seedConfirmedActiveRevision("PUBLISH_RECOVER", bytes)
 
         val claimed = ChapterRevision.claimNextPublication(now = 3000)!!
@@ -367,7 +410,7 @@ class ChapterRevisionPublicationTest : ApplicationTest() {
 
     @Test
     fun `an already published revision is not published twice`() {
-        val seeded = seedConfirmedActiveRevision("PUBLISH_IDEMPOTENT", "once".toByteArray())
+        val seeded = seedConfirmedActiveRevision("PUBLISH_IDEMPOTENT", cbz("once"))
 
         runBlocking { processor.process(ChapterRevision.claimNextPublication()!!, now = 3000) }
         assertEquals(ChapterPublicationState.PUBLISHED, publicationState(seeded.revisionId))
@@ -380,7 +423,7 @@ class ChapterRevisionPublicationTest : ApplicationTest() {
 
     @Test
     fun `a failed publication can be retried end to end`() {
-        val bytes = "retry bytes".toByteArray()
+        val bytes = cbz("retry bytes")
         val seeded = seedConfirmedActiveRevision("PUBLISH_RETRY", bytes)
         transaction {
             ChapterRevisionTable.update({ ChapterRevisionTable.id eq seeded.revisionId }) {
@@ -408,7 +451,7 @@ class ChapterRevisionPublicationTest : ApplicationTest() {
     @Test
     fun `only an active, remotely confirmed revision is eligible for publication`() {
         // a confirmed candidate that was never activated
-        val candidateBytes = "candidate".toByteArray()
+        val candidateBytes = cbz("candidate")
         val candidate = seedConfirmedActiveRevision("PUBLISH_ELIGIBLE", candidateBytes)
         transaction {
             ChapterRevisionTable.update({ ChapterRevisionTable.id eq candidate.revisionId }) {
@@ -431,7 +474,7 @@ class ChapterRevisionPublicationTest : ApplicationTest() {
 
     @Test
     fun `a failing listener never rolls back the publication and the event stays retryable`() {
-        val bytes = "with listener".toByteArray()
+        val bytes = cbz("with listener")
         val seeded = seedConfirmedActiveRevision("PUBLISH_LISTENER", bytes)
 
         val attempts = AtomicInteger()
@@ -477,7 +520,7 @@ class ChapterRevisionPublicationTest : ApplicationTest() {
 
     @Test
     fun `the outbox keeps its events durable across a restart`() {
-        val seeded = seedConfirmedActiveRevision("PUBLISH_OUTBOX_RESTART", "durable".toByteArray())
+        val seeded = seedConfirmedActiveRevision("PUBLISH_OUTBOX_RESTART", cbz("durable"))
         // stop before delivery by leaving a listener that fails, which is the only way an event stays pending
         val failing = ChapterRevisionPublicationListener { throw IllegalStateException("down") }
         ChapterRevisionPublicationListenerRegistry.register(failing)
@@ -501,10 +544,11 @@ class ChapterRevisionPublicationTest : ApplicationTest() {
 
     @Test
     fun `a stale attempt and a new attempt never share a temporary file`() {
-        val bytes = "new bytes".toByteArray()
+        val bytes = cbz("new bytes")
         val seeded = seedConfirmedActiveRevision("PUBLISH_TEMP_ISOLATION", bytes)
         val claimed = ChapterRevision.claimNextPublication(now = 2000)!!
-        val destination = activeCopyFile(seeded)
+        val entry = runBlocking { SuwayomiChapterLibrary.entryFor(claimed) }
+        val destination = File(archiveRoot, "library/${entry.series}/${entry.chapter}.cbz")
         val currentTemp = publicationTemporaryFile(destination, claimed)
 
         val staleTemp =
@@ -522,17 +566,17 @@ class ChapterRevisionPublicationTest : ApplicationTest() {
         runBlocking { processor.process(claimed, now = 3000) }
 
         assertTrue(staleTemp.exists(), "the new attempt must never delete the stale worker's temporary file")
-        assertArrayEquals(bytes, destination.readBytes())
+        assertPublished(bytes, destination)
         assertFalse(currentTemp.exists(), "the new attempt cleans up only its own temporary file")
 
         // the stale worker finishing only removes its own file, never the newly published copy
         assertTrue(staleTemp.delete())
-        assertArrayEquals(bytes, destination.readBytes(), "a stale cleanup never touches the published copy")
+        assertPublished(bytes, destination)
     }
 
     @Test
     fun `a confirmed candidate left behind by a crash before activation is activated on restart`() {
-        val seeded = seedConfirmedActiveRevision("PUBLISH_RECONCILE", "reconciled".toByteArray(), active = false)
+        val seeded = seedConfirmedActiveRevision("PUBLISH_RECONCILE", cbz("reconciled"), active = false)
 
         assertEquals(ChapterRevisionDisposition.CANDIDATE, ChapterRevision.getRevision(seeded.revisionId)!!.disposition)
         assertNull(ChapterRevision.getActiveRevision(seeded.chapterKey), "the crash left the identity without an active revision")
@@ -547,8 +591,8 @@ class ChapterRevisionPublicationTest : ApplicationTest() {
 
     @Test
     fun `reconciliation never replaces an already active revision`() {
-        val seeded = seedConfirmedActiveRevision("PUBLISH_RECONCILE_ACTIVE", "active".toByteArray())
-        val candidateId = addConfirmedCandidateOf(seeded, "newer", "newer".toByteArray(), now = 2000)
+        val seeded = seedConfirmedActiveRevision("PUBLISH_RECONCILE_ACTIVE", cbz("active"))
+        val candidateId = addConfirmedCandidateOf(seeded, "newer", cbz("newer"), now = 2000)
 
         assertTrue(
             ChapterRevision.reconcileConfirmedActivations(now = 2500).isEmpty(),
@@ -560,7 +604,7 @@ class ChapterRevisionPublicationTest : ApplicationTest() {
 
     @Test
     fun `the publication loop reconciles and publishes a confirmed candidate after a restart`() {
-        val seeded = seedConfirmedActiveRevision("PUBLISH_LOOP_RECONCILE", "loop".toByteArray(), active = false)
+        val seeded = seedConfirmedActiveRevision("PUBLISH_LOOP_RECONCILE", cbz("loop"), active = false)
         val loop = ChapterRevisionPublicationLoop(store = ChapterRevision, events = ChapterRevisionPublicationEvents, processor = processor)
         try {
             loop.start()
@@ -570,10 +614,99 @@ class ChapterRevisionPublicationTest : ApplicationTest() {
                 },
                 "the loop's startup reconciliation must activate and publish the confirmed candidate",
             )
-            assertArrayEquals(seeded.bytes, activeCopyFile(seeded).readBytes())
+            assertPublished(seeded.bytes, activeCopyFile(seeded.revisionId))
         } finally {
             loop.stop()
         }
+    }
+
+    @Test
+    fun `a published chapter has a readable name and describes itself`() {
+        val seeded = seedConfirmedActiveRevision("What? A Series", cbz("named"))
+        transaction {
+            ChapterRevisionTable.update({ ChapterRevisionTable.id eq seeded.revisionId }) {
+                it[name] = "Chapter 25.5: End"
+                it[chapterNumber] = 25.5f
+                it[scanlator] = "Group"
+            }
+        }
+
+        publishNext(now = 3000)
+
+        val copy = activeCopyFile(seeded.revisionId)
+        assertEquals("Group_Chapter 25.5_ End.cbz", copy.name)
+        assertEquals("What_ A Series", copy.parentFile.name)
+        val comicInfo = entriesOf(copy).getValue(ChapterRevisionCbz.COMIC_INFO_NAME).decodeToString()
+        assertTrue(comicInfo.contains("<Series>What? A Series</Series>"), comicInfo)
+        assertTrue(comicInfo.contains("<Title>Chapter 25.5: End</Title>"), comicInfo)
+        assertTrue(comicInfo.contains("<Number>25.5</Number>"), comicInfo)
+    }
+
+    @Test
+    fun `chapters whose source rows are gone can still be published`() {
+        val seeded = seedConfirmedActiveRevision("PUBLISH_SOURCE_GONE", cbz("gone"))
+        transaction {
+            ChapterRevisionTable.update({ ChapterRevisionTable.id eq seeded.revisionId }) { it[chapter] = null }
+        }
+
+        publishNext(now = 3000)
+
+        assertPublished(seeded.bytes, activeCopyFile(seeded.revisionId))
+    }
+
+    @Test
+    fun `chapters of the same name never overwrite each other`() {
+        val first = seedConfirmedActiveRevision("PUBLISH_SAME_NAME", cbz("first"))
+        val second = seedConfirmedActiveRevision("PUBLISH_SAME_NAME_2", cbz("second"))
+        transaction { MangaTable.update({ MangaTable.id eq second.mangaId }) { it[title] = "PUBLISH_SAME_NAME" } }
+
+        publishNext(now = 3000)
+        publishNext(now = 3000)
+
+        assertEquals(2, libraryFiles().size)
+        assertPublished(first.bytes, activeCopyFile(first.revisionId))
+        assertPublished(second.bytes, activeCopyFile(second.revisionId))
+        assertTrue(libraryFiles().any { it.endsWith(" [${second.chapterKey.take(8)}].cbz") }, libraryFiles().toString())
+    }
+
+    @Test
+    fun `a chapter of a renamed series joins the folder the series already has`() {
+        val entry = ChapterLibraryEntry(series = "Source/New title", chapter = "Chapter 2", comicInfo = ByteArray(0))
+        val known = mapOf("a".repeat(64) to setOf("library/manga-1/${"a".repeat(64)}.cbz", "library/Source/Old title/Chapter 1.cbz"))
+
+        assertEquals(
+            "library/Source/Old title/Chapter 2.cbz",
+            ChapterRevisionLibrary.relativeCbzPath("b".repeat(64), entry, known) { false },
+        )
+    }
+
+    @Test
+    fun `the migration moves copies with the old names to readable ones`() {
+        val seeded = seedConfirmedActiveRevision("PUBLISH_LEGACY", cbz("legacy"))
+        val legacyPath = "library/manga-${seeded.mangaId}/${seeded.chapterKey}.cbz"
+        val legacy = File(archiveRoot, legacyPath)
+        legacy.parentFile.mkdirs()
+        legacy.writeBytes(seeded.bytes)
+        transaction {
+            ChapterRevisionTable.update({ ChapterRevisionTable.id eq seeded.revisionId }) {
+                it[publicationState] = ChapterPublicationState.PUBLISHED.name
+                it[activeCbzPath] = legacyPath
+                it[activeCbzHash] = sha256(seeded.bytes)
+                it[activeCbzSize] = seeded.bytes.size.toLong()
+            }
+        }
+        assertNull(ChapterRevision.claimNextPublication())
+
+        transaction { exec(M0086_ReadableLibraryNames().sql) }
+        publishNext(now = 3000)
+
+        assertEquals(ChapterPublicationState.PUBLISHED, publicationState(seeded.revisionId))
+        assertFalse(legacy.parentFile.exists(), "the old copy and its folder must be gone")
+        assertEquals(1, libraryFiles().size)
+        assertPublished(seeded.bytes, activeCopyFile(seeded.revisionId))
+
+        transaction { exec(M0086_ReadableLibraryNames().sql) }
+        assertNull(ChapterRevision.claimNextPublication(), "readable copies are not published again")
     }
 
     private fun awaitUntil(

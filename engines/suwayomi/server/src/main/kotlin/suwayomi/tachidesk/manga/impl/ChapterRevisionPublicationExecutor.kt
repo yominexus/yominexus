@@ -33,6 +33,7 @@ object ChapterRevisionPublicationExecutor {
                     store = ChapterRevision,
                     events = ChapterRevisionPublicationEvents,
                     archiveRoot = { File(applicationDirs.archiveRoot) },
+                    catalog = SuwayomiChapterLibrary,
                     onPublished = { revision -> ChapterRevisionRetentionExecutor.requestIdentity(revision.chapterKey) },
                 ),
         )
