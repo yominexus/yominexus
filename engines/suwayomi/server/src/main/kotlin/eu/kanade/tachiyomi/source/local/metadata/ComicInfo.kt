@@ -59,6 +59,13 @@ data class ComicInfo(
     val day: Day?,
     val month: Month?,
     val year: Year?,
+    // YN -->
+    val languageISO: LanguageISO? = null,
+    val ageRating: AgeRating? = null,
+    val pageCount: PageCount? = null,
+    val scanInformation: ScanInformation? = null,
+    val notes: Notes? = null,
+    // YN <--
 ) {
     @Suppress("UNUSED")
     @XmlElement(false)
@@ -171,6 +178,38 @@ data class ComicInfo(
     data class Web(
         @XmlValue(true) val value: String = "",
     )
+
+    // YN -->
+    @Serializable
+    @XmlSerialName("LanguageISO", "", "")
+    data class LanguageISO(
+        @XmlValue(true) val value: String = "",
+    )
+
+    @Serializable
+    @XmlSerialName("AgeRating", "", "")
+    data class AgeRating(
+        @XmlValue(true) val value: String = "",
+    )
+
+    @Serializable
+    @XmlSerialName("PageCount", "", "")
+    data class PageCount(
+        @XmlValue(true) val value: Int = 0,
+    )
+
+    @Serializable
+    @XmlSerialName("ScanInformation", "", "")
+    data class ScanInformation(
+        @XmlValue(true) val value: String = "",
+    )
+
+    @Serializable
+    @XmlSerialName("Notes", "", "")
+    data class Notes(
+        @XmlValue(true) val value: String = "",
+    )
+    // YN <--
 
     // The spec doesn't have a good field for this
     @Serializable

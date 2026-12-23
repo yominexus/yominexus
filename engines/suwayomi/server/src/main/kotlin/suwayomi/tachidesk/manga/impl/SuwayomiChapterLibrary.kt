@@ -16,6 +16,7 @@ import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import suwayomi.tachidesk.manga.impl.util.getComicInfo
 import suwayomi.tachidesk.manga.impl.util.source.GetSource
+import suwayomi.tachidesk.manga.impl.util.withSourceDetails
 import suwayomi.tachidesk.manga.model.table.ChapterTable
 import suwayomi.tachidesk.manga.model.table.MangaTable
 import uy.kohesive.injekt.Injekt
@@ -64,10 +65,11 @@ object SuwayomiChapterLibrary : ChapterLibraryCatalog {
                         ?.get(ChapterTable.realUrl)
                 }
             }
-        val info = getComicInfo(manga, chapter, url.orEmpty())
+        val info =
+            getComicInfo(manga, chapter, url.orEmpty())
+                .withSourceDetails(manga, url, revision.scanlator, revision.pageCount)
         val dated = revision.uploadDate > 0
         return info.copy(
-            web = info.web.takeIf { url != null },
             day = info.day.takeIf { dated },
             month = info.month.takeIf { dated },
             year = info.year.takeIf { dated },

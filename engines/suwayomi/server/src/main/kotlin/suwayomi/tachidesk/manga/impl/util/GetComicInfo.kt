@@ -67,7 +67,11 @@ fun createComicInfoFile(
     chapter: ResultRow,
 ) {
     val chapterUrl = chapter[ChapterTable.realUrl].orEmpty()
-    val comicInfo = getComicInfo(manga, chapter, chapterUrl)
+    // YN -->
+    val comicInfo =
+        getComicInfo(manga, chapter, chapterUrl)
+            .withSourceDetails(manga, chapterUrl, chapter[ChapterTable.scanlator], chapter[ChapterTable.pageCount])
+    // YN <--
     // Remove the old file
     (dir / COMIC_INFO_FILE).deleteIfExists()
     (dir / COMIC_INFO_FILE).outputStream().use {

@@ -24,11 +24,13 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import suwayomi.tachidesk.manga.model.dataclass.ChapterDataClass
+import suwayomi.tachidesk.manga.model.dataclass.ContentWarning
 import suwayomi.tachidesk.manga.model.dataclass.MangaAcquisitionPolicy
 import suwayomi.tachidesk.manga.model.table.ChapterPublicationEventTable
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionTable
 import suwayomi.tachidesk.manga.model.table.ChapterTable
 import suwayomi.tachidesk.manga.model.table.MangaTable
+import suwayomi.tachidesk.manga.model.table.SourceTable
 import suwayomi.tachidesk.manga.model.table.toDataClass
 import suwayomi.tachidesk.server.database.migration.M0086_ReadableLibraryNames
 import suwayomi.tachidesk.test.ApplicationTest
@@ -628,7 +630,11 @@ class ChapterRevisionPublicationTest : ApplicationTest() {
                 it[name] = "Chapter 25.5: End"
                 it[chapterNumber] = 25.5f
                 it[scanlator] = "Group"
+                it[pageCount] = 1
             }
+            ChapterTable.update({ ChapterTable.id eq seeded.chapter.id }) { it[realUrl] = "https://example.org/series/25.5" }
+            MangaTable.update({ MangaTable.id eq seeded.mangaId }) { it[realUrl] = "https://example.org/series" }
+            SourceTable.update({ SourceTable.id eq 1L }) { it[contentWarning] = ContentWarning.NSFW.ordinal }
         }
 
         publishNext(now = 3000)
@@ -640,6 +646,13 @@ class ChapterRevisionPublicationTest : ApplicationTest() {
         assertTrue(comicInfo.contains("<Series>What? A Series</Series>"), comicInfo)
         assertTrue(comicInfo.contains("<Title>Chapter 25.5: End</Title>"), comicInfo)
         assertTrue(comicInfo.contains("<Number>25.5</Number>"), comicInfo)
+        assertTrue(comicInfo.contains("<Web>https://example.org/series/25.5 https://example.org/series</Web>"), comicInfo)
+        assertTrue(comicInfo.contains("<LanguageISO>en</LanguageISO>"), comicInfo)
+        assertTrue(comicInfo.contains("<AgeRating>Adults Only 18+</AgeRating>"), comicInfo)
+        assertTrue(comicInfo.contains("<PageCount>1</PageCount>"), comicInfo)
+        assertTrue(comicInfo.contains("<ScanInformation>Group</ScanInformation>"), comicInfo)
+        assertTrue(comicInfo.contains("<Notes>Source: Test source</Notes>"), comicInfo)
+        transaction { SourceTable.update({ SourceTable.id eq 1L }) { it[contentWarning] = ContentWarning.SAFE.ordinal } }
     }
 
     @Test
