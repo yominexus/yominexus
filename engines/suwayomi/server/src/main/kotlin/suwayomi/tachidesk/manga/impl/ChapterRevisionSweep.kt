@@ -28,14 +28,6 @@ import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
 import suwayomi.tachidesk.manga.impl.util.lang.isDuplicateKeyViolation
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepItemDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepItemState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepKind
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepProgress
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepScheduleDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepSessionDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepSessionState
-import suwayomi.tachidesk.manga.model.dataclass.MangaAcquisitionPolicy
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionSweepItemTable
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionSweepScheduleTable
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionSweepSessionTable
@@ -45,7 +37,18 @@ import suwayomi.tachidesk.manga.model.table.effectiveAcquisitionPolicy
 import suwayomi.tachidesk.manga.model.table.storedAcquisitionPolicyOverride
 import suwayomi.tachidesk.manga.model.table.toDataClass
 import suwayomi.tachidesk.server.serverConfig
-import yominexus.core.ChapterRevisionDiscoveryReason
+import yominexus.core.ChapterRevisionSweepClaim
+import yominexus.core.ChapterRevisionSweepItemDataClass
+import yominexus.core.ChapterRevisionSweepItemState
+import yominexus.core.ChapterRevisionSweepKind
+import yominexus.core.ChapterRevisionSweepProgress
+import yominexus.core.ChapterRevisionSweepReasons
+import yominexus.core.ChapterRevisionSweepScheduleDataClass
+import yominexus.core.ChapterRevisionSweepSessionDataClass
+import yominexus.core.ChapterRevisionSweepSessionState
+import yominexus.core.ChapterRevisionSweepTick
+import yominexus.core.ChapterSweepStore
+import yominexus.core.MangaAcquisitionPolicy
 import yominexus.core.saturatingEpochAdd
 import java.time.Instant
 
@@ -68,12 +71,9 @@ import java.time.Instant
  * sweep and a long outage cannot turn into a catch-up storm: only the worker that actually started a
  * run moves the due time forward.
  */
-object ChapterRevisionSweep {
+object ChapterRevisionSweep : ChapterSweepStore {
     /** the only value [ChapterRevisionSweepSessionTable.activeMarker] ever holds */
     const val ACTIVE_MARKER = "ACTIVE"
-
-    /** how many unchanged revisions one cleanup pass removes at most */
-    const val CLEANUP_BATCH_SIZE = 25
 
     private const val MAX_ERROR_LENGTH = 1024
     private const val ITEM_INSERT_BATCH = 500
@@ -135,28 +135,6 @@ object ChapterRevisionSweep {
         data object AnotherSessionActive : RetryOutcome
     }
 
-    /** What one automatic tick decided to do. */
-    sealed interface TickOutcome {
-        data class Started(
-            val session: ChapterRevisionSweepSessionDataClass,
-            val itemCount: Int,
-        ) : TickOutcome
-
-        /** the persisted due time has not been reached yet */
-        data object NotDue : TickOutcome
-
-        /** another sweep owns the library; the due time is deferred rather than retried in a loop */
-        data object Deferred : TickOutcome
-
-        data object NothingToSweep : TickOutcome
-    }
-
-    /** One claimed chapter together with the run settings it has to be processed under. */
-    data class Claim(
-        val item: ChapterRevisionSweepItemDataClass,
-        val session: ChapterRevisionSweepSessionDataClass,
-    )
-
     /** One tracked series a session will visit. */
     private data class Target(
         val mangaId: Int,
@@ -183,14 +161,6 @@ object ChapterRevisionSweep {
         val target: Target,
         val chapter: SelectedChapter,
     )
-
-    /** The discovery reason a sweep of this kind records. */
-    fun reasonFor(kind: ChapterRevisionSweepKind): ChapterRevisionDiscoveryReason =
-        if (kind == ChapterRevisionSweepKind.SCHEDULED) {
-            ChapterRevisionDiscoveryReason.PERIODIC_SWEEP
-        } else {
-            ChapterRevisionDiscoveryReason.MANUAL_SWEEP
-        }
 
     /** The number of newest chapters per series a kind selects; null means the whole history. */
     fun newestPerSeriesFor(
@@ -490,9 +460,9 @@ object ChapterRevisionSweep {
      * The first due time is one full interval in the future, never "now": installing or upgrading a
      * server must not immediately re-download the newest chapters of every series.
      */
-    fun ensureSchedule(
+    override fun ensureSchedule(
         intervalSeconds: Long,
-        now: Long = Instant.now().epochSecond,
+        now: Long,
     ): ChapterRevisionSweepScheduleDataClass =
         transaction {
             readSchedule()?.let { return@transaction it }
@@ -524,9 +494,9 @@ object ChapterRevisionSweep {
      * happen is what keeps a persistent failure from turning the worker's idle floor into a retry loop,
      * and returning false when there is no schedule row means an unscheduled server has nothing to defer.
      */
-    fun recordScheduleStartFailure(
+    override fun recordScheduleStartFailure(
         deferSeconds: Long,
-        now: Long = Instant.now().epochSecond,
+        now: Long,
     ): Boolean =
         transaction {
             val schedule = readSchedule() ?: return@transaction false
@@ -552,9 +522,9 @@ object ChapterRevisionSweep {
      * Returning null is what lets the worker wait for an explicit wake instead of polling: a disabled
      * scheduler and a missing schedule row both mean "nothing to wait for".
      */
-    fun sweepDueAt(
+    override fun sweepDueAt(
         enabled: Boolean,
-        now: Long = Instant.now().epochSecond,
+        now: Long,
     ): Long? {
         if (!enabled) {
             return null
@@ -615,7 +585,7 @@ object ChapterRevisionSweep {
         newestPerSeries: Int,
         now: Long = Instant.now().epochSecond,
         beforeSessionCreated: () -> Unit = {},
-    ): TickOutcome {
+    ): ChapterRevisionSweepTick {
         val decision =
             try {
                 transaction {
@@ -676,26 +646,26 @@ object ChapterRevisionSweep {
 
                 logger.info { "chapter revision sweep scheduled run deferred: another sweep became active" }
                 deferSchedule(deferSeconds, now)
-                return TickOutcome.Deferred
+                return ChapterRevisionSweepTick.Deferred
             }
 
         return when (decision) {
             TickDecision.NotDue -> {
-                TickOutcome.NotDue
+                ChapterRevisionSweepTick.NotDue
             }
 
             TickDecision.Deferred -> {
-                TickOutcome.Deferred
+                ChapterRevisionSweepTick.Deferred
             }
 
             TickDecision.NothingToSweep -> {
-                TickOutcome.NothingToSweep
+                ChapterRevisionSweepTick.NothingToSweep
             }
 
             is TickDecision.Started -> {
                 logger.info { "chapter revision sweep ${decision.session.id} started with ${decision.itemCount} chapters" }
                 ChapterRevisionSweepExecutor.notifyWorkAvailable()
-                TickOutcome.Started(decision.session, decision.itemCount)
+                ChapterRevisionSweepTick.Started(decision.session, decision.itemCount)
             }
         }
     }
@@ -772,7 +742,7 @@ object ChapterRevisionSweep {
      * stays the single global rate limit even with two server instances, and a claim can only happen
      * against a session that is still RUNNING.
      */
-    fun claimNextDueItem(now: Long = Instant.now().epochSecond): Claim? =
+    override fun claimNextDueItem(now: Long): ChapterRevisionSweepClaim? =
         transaction {
             val sessionRow =
                 ChapterRevisionSweepSessionTable
@@ -822,7 +792,7 @@ object ChapterRevisionSweep {
                 it[updatedAt] = now
             }
 
-            Claim(
+            ChapterRevisionSweepClaim(
                 item = readItem(itemId)!!,
                 session = readSession(session.id)!!,
             )
@@ -837,7 +807,7 @@ object ChapterRevisionSweep {
      * startup. Once that attempt was the last one the session allows, the chapter is failed instead.
      * Attempts are never reset, so repeated crashes stay visible in the audit trail.
      */
-    fun recoverInterruptedItems(now: Long = Instant.now().epochSecond) {
+    override fun recoverInterruptedItems(now: Long) {
         transaction {
             val activeSessions =
                 ChapterRevisionSweepSessionTable
@@ -894,7 +864,7 @@ object ChapterRevisionSweep {
      * A running session that is only waiting out its own delay or a retry delay still counts, which is
      * what keeps the idle wait bounded instead of sleeping until an external wake up.
      */
-    fun nextDueAt(now: Long = Instant.now().epochSecond): Long? =
+    override fun nextDueAt(now: Long): Long? =
         transaction {
             ChapterRevisionSweepSessionTable
                 .selectAll()
@@ -926,10 +896,10 @@ object ChapterRevisionSweep {
                 }.minOrNull()
         }
 
-    fun completeItem(
-        claim: Claim,
+    override fun completeItem(
+        claim: ChapterRevisionSweepClaim,
         candidateCount: Int,
-        now: Long = Instant.now().epochSecond,
+        now: Long,
     ) {
         val completed =
             transaction {
@@ -962,10 +932,10 @@ object ChapterRevisionSweep {
      * A chapter is only given up on once the attempts snapshot of its session is exhausted; before that
      * it waits out a persisted retry delay, which also keeps one broken item from spinning.
      */
-    fun failItem(
-        claim: Claim,
+    override fun failItem(
+        claim: ChapterRevisionSweepClaim,
         error: Throwable?,
-        now: Long = Instant.now().epochSecond,
+        now: Long,
     ) {
         // The throwable message routinely embeds source URLs, cookies or tokens, and this column is
         // persisted, logged and served to authenticated clients, so only a static phrase plus the
@@ -1007,11 +977,58 @@ object ChapterRevisionSweep {
                 ?: "the chapter could not be swept"
         ).take(MAX_ERROR_LENGTH)
 
+    override fun runDueOccurrence(
+        intervalSeconds: Long,
+        deferSeconds: Long,
+        newestPerSeries: Int,
+        now: Long,
+    ): ChapterRevisionSweepTick = runScheduledTick(intervalSeconds, deferSeconds, newestPerSeries, now)
+
+    override fun isProcessing(itemId: Int): Boolean =
+        transaction {
+            ChapterRevisionSweepItemTable
+                .select(ChapterRevisionSweepItemTable.state)
+                .where { ChapterRevisionSweepItemTable.id eq itemId }
+                .any { it[ChapterRevisionSweepItemTable.state] == ChapterRevisionSweepItemState.PROCESSING.name }
+        }
+
+    override fun recordCandidate(
+        claim: ChapterRevisionSweepClaim,
+        now: Long,
+    ): Int? {
+        val item = claim.item
+        val manga =
+            transaction { MangaTable.selectAll().where { MangaTable.id eq item.mangaId }.firstOrNull() }
+                ?.takeIf { it[MangaTable.inLibrary] }
+        val chapter =
+            transaction {
+                ChapterTable
+                    .selectAll()
+                    .where { ChapterTable.id eq item.chapterId }
+                    .firstOrNull()
+                    ?.let { ChapterTable.toDataClass(it) }
+            }
+        // a chapter the database moved to another series is not this item's chapter any more
+        if (manga == null || chapter == null || chapter.mangaId != item.mangaId) return null
+
+        return transaction {
+            ChapterRevision.createCandidatesForSweep(
+                mangaEntry = manga,
+                chapter = chapter,
+                policy = item.policy,
+                sweepItemId = item.id,
+                sweepSessionId = claim.session.id,
+                reason = ChapterRevisionSweepReasons.reasonFor(claim.session.kind),
+                now = now,
+            )
+        }
+    }
+
     /** A chapter that cannot be swept for a durable reason, such as a paused series. */
-    fun markItemSkipped(
-        claim: Claim,
+    override fun markItemSkipped(
+        claim: ChapterRevisionSweepClaim,
         reason: String,
-        now: Long = Instant.now().epochSecond,
+        now: Long,
     ) = markItemSkipped(claim.item.id, claim.session.id, reason, now)
 
     internal fun markItemSkipped(
@@ -1036,21 +1053,6 @@ object ChapterRevisionSweep {
             if (skipped > 0) reconcileSessionLocked(sessionId, now)
         }
     }
-
-    /** The persisted reason a paused series records. */
-    fun pausedSeriesReason(mangaId: Int?): String = "series $mangaId is paused, so nothing is fetched for it"
-
-    /** The persisted reason a sweep found no archived baseline to compare. */
-    fun noArchivedBaselineReason(): String = "the chapter has no archived revision to compare against"
-
-    /** The persisted reason a sweep cannot acquire from the chapter's source. */
-    fun sourceUnavailableReason(): String = "the chapter source is not installed"
-
-    /** The persisted reason a sweep found an existing candidate still awaiting a decision. */
-    fun openSweepCandidateReason(): String = "another candidate for this chapter is still open"
-
-    /** The persisted reason a chapter that vanished from the library records. */
-    fun chapterGoneReason(mangaId: Int?): String = "series $mangaId no longer has this chapter in the library"
 
     // ------------------------------------------------------------------------------------------
     // internals

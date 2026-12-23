@@ -30,7 +30,6 @@ import suwayomi.tachidesk.manga.impl.ChapterRevisionRetentionExecutor
 import suwayomi.tachidesk.manga.impl.Library
 import suwayomi.tachidesk.manga.impl.Manga
 import suwayomi.tachidesk.manga.impl.update.IUpdater
-import suwayomi.tachidesk.manga.model.dataclass.MangaAcquisitionPolicy
 import suwayomi.tachidesk.manga.model.table.ChapterTable
 import suwayomi.tachidesk.manga.model.table.MangaMetaTable
 import suwayomi.tachidesk.manga.model.table.MangaTable
@@ -40,6 +39,7 @@ import suwayomi.tachidesk.manga.model.table.toDataClass
 import suwayomi.tachidesk.server.JavalinSetup.future
 import suwayomi.tachidesk.server.user.ARCHIVE_OWNER_ID
 import uy.kohesive.injekt.injectLazy
+import yominexus.core.MangaAcquisitionPolicy
 import java.time.Instant
 import java.util.concurrent.CompletableFuture
 

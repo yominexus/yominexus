@@ -1,6 +1,4 @@
-package suwayomi.tachidesk.manga.model.dataclass
-
-import yominexus.core.ChapterRevisionIntegrityState
+package yominexus.core
 
 /*
  * Copyright (C) Contributors to the Suwayomi project

@@ -15,8 +15,8 @@ import suwayomi.tachidesk.manga.model.dataclass.ArchiveBootstrapItemDataClass
 import suwayomi.tachidesk.manga.model.dataclass.ArchiveBootstrapItemState
 import suwayomi.tachidesk.manga.model.dataclass.ArchiveBootstrapSessionDataClass
 import suwayomi.tachidesk.manga.model.dataclass.ArchiveBootstrapState
-import suwayomi.tachidesk.manga.model.dataclass.MangaAcquisitionPolicy
 import suwayomi.tachidesk.manga.model.table.columns.truncatingVarchar
+import yominexus.core.MangaAcquisitionPolicy
 
 /**
  * Durable archive bootstrap session.

@@ -56,6 +56,12 @@ interface ChapterRevisionStore {
         now: Long = Instant.now().epochSecond,
     ): ChapterRevisionCompletion?
 
+    /** Unchanged revisions whose staged pages are due for removal, oldest first. */
+    fun unchangedRevisionsAwaitingCleanup(
+        limit: Int,
+        now: Long = Instant.now().epochSecond,
+    ): List<ChapterRevisionDataClass>
+
     fun deferUnchangedStagingCleanup(
         id: Int,
         retryIntervalSeconds: Long,

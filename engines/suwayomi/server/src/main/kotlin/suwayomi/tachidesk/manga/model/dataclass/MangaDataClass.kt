@@ -13,23 +13,8 @@ import kotlinx.serialization.json.JsonObject
 import suwayomi.tachidesk.manga.impl.util.lang.EMPTY
 import suwayomi.tachidesk.manga.impl.util.lang.trimAll
 import suwayomi.tachidesk.manga.model.table.MangaStatus
+import yominexus.core.MangaAcquisitionPolicy
 import java.time.Instant
-
-// YN -->
-
-/**
- * Per-series archival acquisition policy.
- *
- * [AUTO] acquires and archives chapters without manual approval.
- * [MANUAL] keeps discovering chapters but requires explicit approval before anything is acquired.
- * [PAUSED] performs no automatic update checking or acquisition for the series.
- */
-enum class MangaAcquisitionPolicy {
-    AUTO,
-    MANUAL,
-    PAUSED,
-}
-// YN <--
 
 data class MangaDataClass(
     val id: Int,

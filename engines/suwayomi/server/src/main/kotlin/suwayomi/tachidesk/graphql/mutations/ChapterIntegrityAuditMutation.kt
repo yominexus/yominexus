@@ -11,8 +11,8 @@ import suwayomi.tachidesk.graphql.directives.RequireArchiveOwner
 import suwayomi.tachidesk.graphql.types.ChapterIntegrityAuditSessionType
 import suwayomi.tachidesk.manga.impl.ChapterRevisionIntegrityAudit
 import suwayomi.tachidesk.manga.impl.ChapterRevisionIntegrityAuditExecutor
-import suwayomi.tachidesk.manga.model.dataclass.ChapterIntegrityAuditKind
 import suwayomi.tachidesk.server.serverConfig
+import yominexus.core.ChapterIntegrityAuditKind
 
 /**
  * Control over archive integrity audits.

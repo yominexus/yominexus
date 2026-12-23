@@ -6,9 +6,9 @@ import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
-import suwayomi.tachidesk.manga.model.dataclass.MangaAcquisitionPolicy
 import suwayomi.tachidesk.server.database.migration.M0065_MangaAcquisitionPolicy
 import suwayomi.tachidesk.test.ApplicationTest
+import yominexus.core.MangaAcquisitionPolicy
 import java.util.UUID
 
 class M0065MangaAcquisitionPolicyTest : ApplicationTest() {

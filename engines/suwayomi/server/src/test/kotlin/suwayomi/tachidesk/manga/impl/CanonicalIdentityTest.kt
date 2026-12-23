@@ -27,7 +27,6 @@ import suwayomi.tachidesk.manga.model.dataclass.CanonicalIdentityExportWork
 import suwayomi.tachidesk.manga.model.dataclass.CanonicalSourceBindingDataClass
 import suwayomi.tachidesk.manga.model.dataclass.CanonicalWriteOutcome
 import suwayomi.tachidesk.manga.model.dataclass.ChapterDataClass
-import suwayomi.tachidesk.manga.model.dataclass.MangaAcquisitionPolicy
 import suwayomi.tachidesk.manga.model.table.CanonicalSourceBindingTable
 import suwayomi.tachidesk.manga.model.table.CanonicalWorkTable
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionTable
@@ -40,6 +39,7 @@ import suwayomi.tachidesk.test.createChapters
 import suwayomi.tachidesk.test.createLibraryManga
 import yominexus.core.CanonicalBindingRole
 import yominexus.core.ChapterAcquisitionState
+import yominexus.core.MangaAcquisitionPolicy
 import java.util.Collections
 import java.util.UUID
 import java.util.concurrent.CountDownLatch

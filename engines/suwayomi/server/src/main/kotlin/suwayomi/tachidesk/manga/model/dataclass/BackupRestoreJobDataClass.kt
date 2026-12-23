@@ -10,6 +10,7 @@ package suwayomi.tachidesk.manga.model.dataclass
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import suwayomi.tachidesk.manga.impl.backup.BackupFlags
+import yominexus.core.MangaAcquisitionPolicy
 
 /**
  * Lifecycle of one durable protobuf backup restore.

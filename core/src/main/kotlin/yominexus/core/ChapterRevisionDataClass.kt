@@ -371,3 +371,27 @@ data class CanonicalBindingSnapshot(
     val bindingSourceId: Long?,
     val bindingMangaUrl: String?,
 )
+
+/**
+ * True once the archived payload of a revision can no longer be read: its mounted copy was deleted or
+ * a deletion is in flight.
+ *
+ * Such a revision can no longer serve as a historical copy of its chapter, so it must never occupy a
+ * retention slot and must never be returned to RETAINED. The integrity audit asks the same question
+ * before it checks an artifact: the archive having removed a payload on purpose is not the same fact
+ * as a payload that went missing.
+ */
+fun ChapterRevisionDataClass.deletionStartedOrPayloadGone(): Boolean = deletedAt != null || retentionState in retentionPayloadGoneStates
+
+/**
+ * Retention states whose archived payload is already gone or being deleted.
+ *
+ * Such a revision must not occupy a retention slot: it can no longer serve as a readable historical
+ * copy, and counting it would silently keep fewer payloads than the policy asks for.
+ */
+val retentionPayloadGoneStates =
+    listOf(
+        ChapterRetentionState.DELETING,
+        ChapterRetentionState.REMOTE_DELETE_PENDING,
+        ChapterRetentionState.PRUNED,
+    )

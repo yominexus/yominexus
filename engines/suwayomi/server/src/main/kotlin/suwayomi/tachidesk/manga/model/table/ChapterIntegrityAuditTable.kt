@@ -11,14 +11,14 @@ import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.dao.id.IntIdTable
-import suwayomi.tachidesk.manga.model.dataclass.ChapterIntegrityAuditItemDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterIntegrityAuditItemState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterIntegrityAuditKind
-import suwayomi.tachidesk.manga.model.dataclass.ChapterIntegrityAuditScheduleDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterIntegrityAuditSessionDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterIntegrityAuditSessionState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionRollbackDataClass
 import suwayomi.tachidesk.manga.model.table.columns.truncatingVarchar
+import yominexus.core.ChapterIntegrityAuditItemDataClass
+import yominexus.core.ChapterIntegrityAuditItemState
+import yominexus.core.ChapterIntegrityAuditKind
+import yominexus.core.ChapterIntegrityAuditScheduleDataClass
+import yominexus.core.ChapterIntegrityAuditSessionDataClass
+import yominexus.core.ChapterIntegrityAuditSessionState
+import yominexus.core.ChapterRevisionRollbackDataClass
 
 /**
  * Durable archive integrity audit session.

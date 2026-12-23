@@ -32,11 +32,11 @@ import suwayomi.tachidesk.graphql.types.ChapterRevisionSweepScheduleType
 import suwayomi.tachidesk.graphql.types.ChapterRevisionSweepSessionNodeList
 import suwayomi.tachidesk.graphql.types.ChapterRevisionSweepSessionType
 import suwayomi.tachidesk.manga.impl.ChapterRevisionSweep
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepItemState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepSessionState
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionSweepItemTable
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionSweepSessionTable
 import suwayomi.tachidesk.manga.model.table.toDataClass
+import yominexus.core.ChapterRevisionSweepItemState
+import yominexus.core.ChapterRevisionSweepSessionState
 
 /**
  * Read access to revision sweeps.

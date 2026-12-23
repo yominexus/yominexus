@@ -19,7 +19,6 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
-import suwayomi.tachidesk.manga.model.dataclass.MangaAcquisitionPolicy
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionTable
 import suwayomi.tachidesk.manga.model.table.ChapterTable
 import suwayomi.tachidesk.manga.model.table.MangaTable
@@ -40,6 +39,7 @@ import yominexus.core.ChapterRevisionCbz
 import yominexus.core.ChapterRevisionDataClass
 import yominexus.core.ChapterRevisionStaging
 import yominexus.core.ChapterSource
+import yominexus.core.MangaAcquisitionPolicy
 import yominexus.core.SourcePage
 import java.io.File
 import java.util.UUID

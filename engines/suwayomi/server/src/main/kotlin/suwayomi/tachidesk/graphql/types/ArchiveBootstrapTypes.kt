@@ -16,7 +16,7 @@ import suwayomi.tachidesk.manga.model.dataclass.ArchiveBootstrapProgress
 import suwayomi.tachidesk.manga.model.dataclass.ArchiveBootstrapSessionDataClass
 import suwayomi.tachidesk.manga.model.dataclass.ArchiveBootstrapState
 import suwayomi.tachidesk.manga.model.dataclass.ArchiveBootstrapUnresolvedSource
-import suwayomi.tachidesk.manga.model.dataclass.MangaAcquisitionPolicy
+import yominexus.core.MangaAcquisitionPolicy
 
 /**
  * One archive bootstrap run.

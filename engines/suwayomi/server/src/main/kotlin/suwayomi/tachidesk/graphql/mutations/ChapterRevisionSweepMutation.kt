@@ -11,8 +11,8 @@ import suwayomi.tachidesk.graphql.directives.RequireArchiveOwner
 import suwayomi.tachidesk.graphql.types.ChapterRevisionSweepSessionType
 import suwayomi.tachidesk.manga.impl.ChapterRevisionSweep
 import suwayomi.tachidesk.manga.impl.ChapterRevisionSweepExecutor
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepKind
 import suwayomi.tachidesk.server.serverConfig
+import yominexus.core.ChapterRevisionSweepKind
 
 /**
  * Control over revision sweeps.

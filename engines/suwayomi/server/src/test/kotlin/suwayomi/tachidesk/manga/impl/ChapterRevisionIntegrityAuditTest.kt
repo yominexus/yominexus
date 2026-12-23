@@ -23,9 +23,6 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import suwayomi.tachidesk.graphql.mutations.ChapterIntegrityAuditMutation
 import suwayomi.tachidesk.graphql.queries.ChapterIntegrityAuditQuery
-import suwayomi.tachidesk.manga.model.dataclass.ChapterIntegrityAuditItemState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterIntegrityAuditKind
-import suwayomi.tachidesk.manga.model.dataclass.ChapterIntegrityAuditSessionState
 import suwayomi.tachidesk.manga.model.table.ChapterIntegrityAuditItemTable
 import suwayomi.tachidesk.manga.model.table.ChapterIntegrityAuditScheduleTable
 import suwayomi.tachidesk.manga.model.table.ChapterIntegrityAuditSessionTable
@@ -41,13 +38,23 @@ import yominexus.core.ArchiveAbsenceVerification
 import yominexus.core.ArchiveIntegrityVerification
 import yominexus.core.ArchiveIntegrityVerifier
 import yominexus.core.ChapterArchiveState
+import yominexus.core.ChapterIntegrityAuditClaim
+import yominexus.core.ChapterIntegrityAuditItemState
+import yominexus.core.ChapterIntegrityAuditKind
+import yominexus.core.ChapterIntegrityAuditSessionState
+import yominexus.core.ChapterIntegrityAuditStore
+import yominexus.core.ChapterIntegrityAuditTick
 import yominexus.core.ChapterPublicationState
 import yominexus.core.ChapterRetentionState
 import yominexus.core.ChapterRevisionArchiveArtifact
 import yominexus.core.ChapterRevisionArchiveArtifacts
 import yominexus.core.ChapterRevisionDisposition
+import yominexus.core.ChapterRevisionIntegrityAuditLoop
+import yominexus.core.ChapterRevisionIntegrityAuditProcessor
 import yominexus.core.ChapterRevisionIntegrityState
+import yominexus.core.INTEGRITY_AUDIT_BLOCKED_REASON
 import yominexus.core.RcloneArchiveIntegrityVerifier
+import yominexus.core.recordOutcome
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 
@@ -140,7 +147,23 @@ class ChapterRevisionIntegrityAuditTest : ApplicationTest() {
 
     private fun revision(id: Int) = ChapterRevision.getRevision(id)!!
 
-    private fun unconfiguredProcessor() = ChapterRevisionIntegrityAuditProcessor(verifier = { ArchiveIntegrityVerifier.NOT_CONFIGURED })
+    private fun processor(verifier: ArchiveIntegrityVerifier) =
+        ChapterRevisionIntegrityAuditProcessor(verifier = { verifier }, loadRevision = ChapterRevision::getRevision)
+
+    private fun auditLoop(
+        store: ChapterIntegrityAuditStore = ChapterRevisionIntegrityAudit,
+        enabled: Boolean = false,
+        verifierConfigured: Boolean = true,
+    ) = ChapterRevisionIntegrityAuditLoop(
+        store = store,
+        processor = processor(ArchiveIntegrityVerifier.NOT_CONFIGURED),
+        enabled = { enabled },
+        verifierConfigured = { verifierConfigured },
+        intervalSeconds = { 100 },
+        newestPerManga = { 10 },
+        deferSeconds = { 30 },
+        now = { clock },
+    )
 
     @Test
     fun `the worker asks the configured remote`() {
@@ -167,7 +190,7 @@ class ChapterRevisionIntegrityAuditTest : ApplicationTest() {
                 now = clock,
             )
         val session = (started as ChapterRevisionIntegrityAudit.StartOutcome.Started).session
-        val processor = ChapterRevisionIntegrityAuditProcessor(verifier = { verifier })
+        val processor = processor(verifier)
 
         repeat(attempts) {
             // The run paces itself and defers a failed check, so the driver does what the worker does:
@@ -176,7 +199,7 @@ class ChapterRevisionIntegrityAuditTest : ApplicationTest() {
             // iterations really exhaust the attempts a run allows.
             clock = ChapterRevisionIntegrityAudit.nextDueAt(clock) ?: clock
             val claim = ChapterRevisionIntegrityAudit.claimNextDueItem(clock) ?: return@repeat
-            recordAuditOutcome(claim, processor.process(claim), clock)
+            ChapterRevisionIntegrityAudit.recordOutcome(claim, processor.process(claim), clock)
         }
 
         return session.id to (started).itemCount
@@ -346,7 +369,7 @@ class ChapterRevisionIntegrityAuditTest : ApplicationTest() {
     fun `an inconclusive check is retried with its attempt preserved`() {
         val revisionId = archivedRevision()
         val verifier = FakeIntegrityVerifier(outcome = ArchiveIntegrityVerification.Retryable("not visible yet"))
-        val processor = ChapterRevisionIntegrityAuditProcessor(verifier = { verifier })
+        val processor = processor(verifier)
 
         val session =
             (
@@ -358,7 +381,7 @@ class ChapterRevisionIntegrityAuditTest : ApplicationTest() {
             ).session
 
         val claim = ChapterRevisionIntegrityAudit.claimNextDueItem(clock)!!
-        runBlocking { recordAuditOutcome(claim, processor.process(claim), clock) }
+        runBlocking { ChapterRevisionIntegrityAudit.recordOutcome(claim, processor.process(claim), clock) }
 
         val item = query.chapterIntegrityAuditItems(session.id, first = 10).nodes.single()
         assertEquals(ChapterIntegrityAuditItemState.RETRY_WAIT, item.state)
@@ -442,33 +465,24 @@ class ChapterRevisionIntegrityAuditTest : ApplicationTest() {
         )
 
         var claims = 0
-        val unconfigured =
-            ChapterRevisionIntegrityAuditLoop(
-                processor = unconfiguredProcessor(),
-                verifierConfigured = { false },
-                claim = {
+        val counting =
+            object : ChapterIntegrityAuditStore by ChapterRevisionIntegrityAudit {
+                override fun claimNextDueItem(now: Long): ChapterIntegrityAuditClaim? {
                     claims++
-                    ChapterRevisionIntegrityAudit.claimNextDueItem(it)
-                },
-                now = { clock },
-            )
+                    return ChapterRevisionIntegrityAudit.claimNextDueItem(now)
+                }
+            }
+        val unconfigured =
+            auditLoop(store = counting, verifierConfigured = false)
 
-        assertFalse(runBlocking { unconfigured.drainAuditOnce() }, "an unconfigured worker has no work it could do")
+        assertFalse(runBlocking { unconfigured.drainOnce() }, "an unconfigured worker has no work it could do")
         assertEquals(0, claims, "it must not even claim, which is what keeps it from polling")
         assertEquals(1, transaction { ChapterIntegrityAuditItemTable.selectAll().toList().size })
 
         val configured =
-            ChapterRevisionIntegrityAuditLoop(
-                processor = unconfiguredProcessor(),
-                verifierConfigured = { true },
-                claim = {
-                    claims++
-                    ChapterRevisionIntegrityAudit.claimNextDueItem(it)
-                },
-                now = { clock },
-            )
+            auditLoop(store = counting, verifierConfigured = true)
 
-        assertTrue(runBlocking { configured.drainAuditOnce() }, "a configured worker claims the due revision")
+        assertTrue(runBlocking { configured.drainOnce() }, "a configured worker claims the due revision")
         assertEquals(1, claims)
     }
 
@@ -539,19 +553,21 @@ class ChapterRevisionIntegrityAuditTest : ApplicationTest() {
         archivedRevision()
 
         val loop =
-            ChapterRevisionIntegrityAuditLoop(
-                processor = unconfiguredProcessor(),
-                now = { clock },
-                scheduledTick = { throw IllegalStateException("the database is unreachable") },
+            auditLoop(
+                enabled = true,
+                store =
+                    object : ChapterIntegrityAuditStore by ChapterRevisionIntegrityAudit {
+                        override fun runDueOccurrence(
+                            intervalSeconds: Long,
+                            deferSeconds: Long,
+                            newestPerManga: Int,
+                            now: Long,
+                        ): ChapterIntegrityAuditTick = throw IllegalStateException("the database is unreachable")
+                    },
             )
 
         assertFalse(
-            loop.drainScheduledTick(
-                enabled = { true },
-                intervalSeconds = { 100 },
-                deferSeconds = { 30 },
-                now = { clock },
-            ),
+            loop.drainScheduledTick(),
             "a start that failed is not a started run",
         )
 
@@ -592,19 +608,9 @@ class ChapterRevisionIntegrityAuditTest : ApplicationTest() {
         // the loop's own configuration is what an occurrence is started and advanced with, so the test
         // builds the loop with the interval and backoff it asserts instead of relying on the defaults
         val loop =
-            ChapterRevisionIntegrityAuditLoop(
-                processor = unconfiguredProcessor(),
-                now = { clock },
-                intervalSeconds = { 100 },
-                deferSeconds = { 30 },
-            )
+            auditLoop(enabled = true)
         assertTrue(
-            loop.drainScheduledTick(
-                enabled = { true },
-                intervalSeconds = { 100 },
-                deferSeconds = { 30 },
-                now = { clock },
-            ),
+            loop.drainScheduledTick(),
             "a due occurrence with work runs",
         )
 
@@ -617,22 +623,17 @@ class ChapterRevisionIntegrityAuditTest : ApplicationTest() {
         assertEquals(ChapterIntegrityAuditKind.SCHEDULED, session.kind)
         // the occurrence was consumed by the same commit that recorded it, so it cannot run twice
         assertEquals(
-            ChapterRevisionIntegrityAudit.TickOutcome.NotDue,
+            ChapterIntegrityAuditTick.NotDue,
             ChapterRevisionIntegrityAudit.runScheduledTick(intervalSeconds = 100, deferSeconds = 30, newestPerManga = 10, now = clock),
         )
     }
 
     @Test
     fun `a scheduled audit never runs while the scheduler is disabled`() {
-        val loop = ChapterRevisionIntegrityAuditLoop(processor = unconfiguredProcessor(), now = { clock })
+        val loop = auditLoop(enabled = false)
 
         assertFalse(
-            loop.drainScheduledTick(
-                enabled = { false },
-                intervalSeconds = { 100 },
-                deferSeconds = { 30 },
-                now = { clock },
-            ),
+            loop.drainScheduledTick(),
         )
         assertNull(ChapterRevisionIntegrityAudit.getSchedule(), "a disabled scheduler creates nothing")
     }

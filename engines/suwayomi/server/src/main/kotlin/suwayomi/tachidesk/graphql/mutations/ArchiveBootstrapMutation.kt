@@ -12,7 +12,7 @@ import suwayomi.tachidesk.graphql.types.ArchiveBootstrapSessionType
 import suwayomi.tachidesk.manga.impl.ArchiveBootstrap
 import suwayomi.tachidesk.manga.impl.ArchiveBootstrapExecutor
 import suwayomi.tachidesk.manga.model.dataclass.ArchiveBootstrapCategoryPolicy
-import suwayomi.tachidesk.manga.model.dataclass.MangaAcquisitionPolicy
+import yominexus.core.MangaAcquisitionPolicy
 
 /**
  * Control over archive bootstrap runs.

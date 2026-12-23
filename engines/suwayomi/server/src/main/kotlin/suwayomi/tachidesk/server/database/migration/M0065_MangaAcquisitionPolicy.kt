@@ -8,7 +8,7 @@ package suwayomi.tachidesk.server.database.migration
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import de.neonew.exposed.migrations.helpers.AddColumnMigration
-import suwayomi.tachidesk.manga.model.dataclass.MangaAcquisitionPolicy
+import yominexus.core.MangaAcquisitionPolicy
 
 @Suppress("ClassName", "unused")
 class M0065_MangaAcquisitionPolicy :

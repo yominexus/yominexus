@@ -7,7 +7,6 @@ package suwayomi.tachidesk.manga.impl
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-import kotlinx.coroutines.runBlocking
 import org.jetbrains.exposed.v1.core.count
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.selectAll
@@ -25,12 +24,6 @@ import org.junit.jupiter.api.TestInstance
 import suwayomi.tachidesk.graphql.directives.RequireArchiveOwner
 import suwayomi.tachidesk.graphql.mutations.ChapterRevisionSweepMutation
 import suwayomi.tachidesk.graphql.queries.ChapterRevisionSweepQuery
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepItemDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepItemState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepKind
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepSessionDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepSessionState
-import suwayomi.tachidesk.manga.model.dataclass.MangaAcquisitionPolicy
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionSweepItemTable
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionSweepSessionTable
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionTable
@@ -48,7 +41,20 @@ import yominexus.core.ChapterRevisionClassificationOutcome
 import yominexus.core.ChapterRevisionComparisonState
 import yominexus.core.ChapterRevisionDisposition
 import yominexus.core.ChapterRevisionStaging
+import yominexus.core.ChapterRevisionSweepClaim
+import yominexus.core.ChapterRevisionSweepItemDataClass
+import yominexus.core.ChapterRevisionSweepItemState
+import yominexus.core.ChapterRevisionSweepKind
+import yominexus.core.ChapterRevisionSweepLoop
+import yominexus.core.ChapterRevisionSweepOutcome
+import yominexus.core.ChapterRevisionSweepProcessor
+import yominexus.core.ChapterRevisionSweepReasons
+import yominexus.core.ChapterRevisionSweepSessionDataClass
+import yominexus.core.ChapterRevisionSweepSessionState
+import yominexus.core.ChapterRevisionSweepTick
+import yominexus.core.ChapterSweepStore
 import yominexus.core.ChapterVisualAnalysisState
+import yominexus.core.MangaAcquisitionPolicy
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
@@ -141,17 +147,17 @@ class ChapterRevisionSweepTest : ApplicationTest() {
         return (outcome as ChapterRevisionSweep.StartOutcome.Started).session
     }
 
-    private fun claim(offsetSeconds: Long = 0): ChapterRevisionSweep.Claim {
+    private fun claim(offsetSeconds: Long = 0): ChapterRevisionSweepClaim {
         val claimed = ChapterRevisionSweep.claimNextDueItem(now = BASE_NOW + offsetSeconds)
         assertNotNull(claimed, "expected a claimable chapter")
         return claimed!!
     }
 
-    private fun process(claim: ChapterRevisionSweep.Claim): ChapterRevisionSweepOutcome =
-        runBlocking { ChapterRevisionSweepProcessor().process(claim.item, claim.session, now = BASE_NOW) }
+    private fun process(claim: ChapterRevisionSweepClaim): ChapterRevisionSweepOutcome =
+        ChapterRevisionSweepProcessor(ChapterRevisionSweep).process(claim, now = BASE_NOW)
 
     /** Drains one claimed chapter the way the worker does. */
-    private fun processAndSettle(claim: ChapterRevisionSweep.Claim): ChapterRevisionSweepOutcome =
+    private fun processAndSettle(claim: ChapterRevisionSweepClaim): ChapterRevisionSweepOutcome =
         process(claim).also { outcome ->
             when (outcome) {
                 is ChapterRevisionSweepOutcome.Completed -> ChapterRevisionSweep.completeItem(claim, outcome.candidateCount)
@@ -180,7 +186,7 @@ class ChapterRevisionSweepTest : ApplicationTest() {
         assertEquals(BASE_NOW + HALF_HOUR, schedule.nextDueAt)
         // nothing is due yet, and the tick says so without starting or deferring anything
         assertEquals(
-            ChapterRevisionSweep.TickOutcome.NotDue,
+            ChapterRevisionSweepTick.NotDue,
             ChapterRevisionSweep.runScheduledTick(HALF_HOUR, 300, 10, now = BASE_NOW),
         )
         assertNull(ChapterRevisionSweep.getActiveSession())
@@ -193,9 +199,9 @@ class ChapterRevisionSweepTest : ApplicationTest() {
         ChapterRevisionSweep.ensureSchedule(HALF_HOUR, now = BASE_NOW)
 
         val outcome = ChapterRevisionSweep.runScheduledTick(HALF_HOUR, 300, 10, now = BASE_NOW + HALF_HOUR)
-        assertTrue(outcome is ChapterRevisionSweep.TickOutcome.Started, "expected a started run but got $outcome")
+        assertTrue(outcome is ChapterRevisionSweepTick.Started, "expected a started run but got $outcome")
 
-        val session = (outcome as ChapterRevisionSweep.TickOutcome.Started).session
+        val session = (outcome as ChapterRevisionSweepTick.Started).session
         assertEquals(ChapterRevisionSweepKind.SCHEDULED, session.kind)
         assertEquals(10, session.newestPerSeries)
         // the newest ten chapters of the one series, not all twelve
@@ -209,7 +215,7 @@ class ChapterRevisionSweepTest : ApplicationTest() {
 
         // a sweep is already running, so the next tick defers instead of starting a second one
         assertEquals(
-            ChapterRevisionSweep.TickOutcome.Deferred,
+            ChapterRevisionSweepTick.Deferred,
             ChapterRevisionSweep.runScheduledTick(HALF_HOUR, 300, 10, now = BASE_NOW + 2 * HALF_HOUR),
         )
         assertEquals(BASE_NOW + 2 * HALF_HOUR + 300, ChapterRevisionSweep.getSchedule()!!.nextDueAt)
@@ -251,13 +257,13 @@ class ChapterRevisionSweepTest : ApplicationTest() {
         assertEquals(BASE_NOW + HALF_HOUR, ChapterRevisionSweep.getSchedule()!!.nextDueAt)
         assertNull(ChapterRevisionSweep.getLatestSession(), "a failed occurrence must leave no run behind")
         assertEquals(
-            ChapterRevisionSweep.TickOutcome.NotDue,
+            ChapterRevisionSweepTick.NotDue,
             ChapterRevisionSweep.runScheduledTick(HALF_HOUR, 300, 10, now = BASE_NOW),
         )
 
         // and the very same occurrence, retried, records the run and only then moves the schedule on
         val retried = ChapterRevisionSweep.runScheduledTick(HALF_HOUR, 300, 10, now = BASE_NOW + HALF_HOUR)
-        assertTrue(retried is ChapterRevisionSweep.TickOutcome.Started, "expected a started run but got $retried")
+        assertTrue(retried is ChapterRevisionSweepTick.Started, "expected a started run but got $retried")
         assertEquals(1, sessionCount())
         assertEquals(BASE_NOW + 2 * HALF_HOUR, ChapterRevisionSweep.getSchedule()!!.nextDueAt)
     }
@@ -275,20 +281,34 @@ class ChapterRevisionSweepTest : ApplicationTest() {
         var failStarts = true
         val loop =
             ChapterRevisionSweepLoop(
-                now = { clock },
-                scheduledTick = { current ->
-                    tickCalls++
-                    ChapterRevisionSweep.runScheduledTick(HALF_HOUR, backoff, 10, now = current) {
-                        startAttempts++
-                        if (failStarts) {
-                            throw IllegalStateException("injected persistent start failure")
+                store =
+                    object : ChapterSweepStore by ChapterRevisionSweep {
+                        override fun runDueOccurrence(
+                            intervalSeconds: Long,
+                            deferSeconds: Long,
+                            newestPerSeries: Int,
+                            now: Long,
+                        ): ChapterRevisionSweepTick {
+                            tickCalls++
+                            return ChapterRevisionSweep.runScheduledTick(intervalSeconds, deferSeconds, newestPerSeries, now) {
+                                startAttempts++
+                                if (failStarts) {
+                                    throw IllegalStateException("injected persistent start failure")
+                                }
+                            }
                         }
-                    }
-                },
+                    },
+                enabled = { true },
+                intervalSeconds = { HALF_HOUR },
+                newestPerSeries = { 10 },
+                deferSeconds = { backoff },
+                cleanupUnchanged = {},
+                cleanupDueAt = { null },
+                now = { clock },
             )
 
         // the due occurrence is attempted once and fails
-        assertFalse(loop.drainScheduledTick({ true }, { HALF_HOUR }, { backoff }, { clock }))
+        assertFalse(loop.drainScheduledTick())
         assertEquals(1, startAttempts)
         assertNull(ChapterRevisionSweep.getLatestSession(), "a failed start must leave no run behind")
 
@@ -303,7 +323,7 @@ class ChapterRevisionSweepTest : ApplicationTest() {
 
         // inside the backoff the worker may look, but the occurrence is not attempted a second time
         clock = dueAt + backoff - 1
-        assertFalse(loop.drainScheduledTick({ true }, { HALF_HOUR }, { backoff }, { clock }))
+        assertFalse(loop.drainScheduledTick())
         assertEquals(2, tickCalls)
         assertEquals(1, startAttempts)
         assertEquals(0, sessionCount())
@@ -311,7 +331,7 @@ class ChapterRevisionSweepTest : ApplicationTest() {
         // exactly when the backoff has passed the very same occurrence runs and advances the schedule once
         failStarts = false
         clock = dueAt + backoff
-        assertTrue(loop.drainScheduledTick({ true }, { HALF_HOUR }, { backoff }, { clock }))
+        assertTrue(loop.drainScheduledTick())
         assertEquals(2, startAttempts)
         val started = ChapterRevisionSweep.getSchedule()!!
         assertNull(started.retryNotBefore, "a completed occurrence settles its backoff")
@@ -325,7 +345,7 @@ class ChapterRevisionSweepTest : ApplicationTest() {
         ChapterRevisionSweep.ensureSchedule(HALF_HOUR, now = BASE_NOW)
 
         val gate = CountDownLatch(1)
-        val outcomes = arrayOfNulls<ChapterRevisionSweep.TickOutcome>(2)
+        val outcomes = arrayOfNulls<ChapterRevisionSweepTick>(2)
         val failures = arrayOfNulls<Throwable>(2)
         val threads =
             (0 until 2).map { index ->
@@ -347,7 +367,7 @@ class ChapterRevisionSweepTest : ApplicationTest() {
 
         // two instances racing the same due instant produce exactly one run, and the loser sees either an
         // already advanced due time or an already active run - never a second session
-        val started = outcomes.count { it is ChapterRevisionSweep.TickOutcome.Started }
+        val started = outcomes.count { it is ChapterRevisionSweepTick.Started }
         assertEquals(1, started, "exactly one occurrence must be claimed, got ${outcomes.toList()}")
         assertEquals(1, sessionCount())
         assertEquals(BASE_NOW + 2 * HALF_HOUR, ChapterRevisionSweep.getSchedule()!!.nextDueAt)
@@ -360,7 +380,7 @@ class ChapterRevisionSweepTest : ApplicationTest() {
         ChapterRevisionSweep.ensureSchedule(HALF_HOUR, now = BASE_NOW)
 
         assertEquals(
-            ChapterRevisionSweep.TickOutcome.NothingToSweep,
+            ChapterRevisionSweepTick.NothingToSweep,
             ChapterRevisionSweep.runScheduledTick(HALF_HOUR, 300, 10, now = BASE_NOW + HALF_HOUR),
         )
 
@@ -475,11 +495,14 @@ class ChapterRevisionSweepTest : ApplicationTest() {
         // transactions have to serialize on the same rows.
         val processor =
             ChapterRevisionSweepProcessor(
-                createCandidate = { mangaEntry, chapter, policy, itemId, sessionId, reason, now ->
-                    candidateReached.countDown()
-                    assertTrue(cancelCommitted.await(30, TimeUnit.SECONDS), "the cancel never committed")
-                    transaction {
-                        ChapterRevision.createCandidatesForSweep(mangaEntry, chapter, policy, itemId, sessionId, reason, now)
+                object : ChapterSweepStore by ChapterRevisionSweep {
+                    override fun recordCandidate(
+                        claim: ChapterRevisionSweepClaim,
+                        now: Long,
+                    ): Int? {
+                        candidateReached.countDown()
+                        assertTrue(cancelCommitted.await(30, TimeUnit.SECONDS), "the cancel never committed")
+                        return ChapterRevisionSweep.recordCandidate(claim, now)
                     }
                 },
             )
@@ -487,7 +510,7 @@ class ChapterRevisionSweepTest : ApplicationTest() {
         val thread =
             Thread {
                 try {
-                    val outcome = runBlocking { processor.process(claim.item, claim.session, now = BASE_NOW) }
+                    val outcome = processor.process(claim, now = BASE_NOW)
                     candidateCount[0] = (outcome as ChapterRevisionSweepOutcome.Completed).candidateCount
                 } catch (e: Throwable) {
                     failures[0] = e
@@ -595,7 +618,7 @@ class ChapterRevisionSweepTest : ApplicationTest() {
 
         assertEquals(0, revisionCount(mangaId))
         assertEquals(ChapterRevisionSweepItemState.SKIPPED, itemOf(claim.item.id).state)
-        assertEquals(ChapterRevisionSweep.sourceUnavailableReason(), itemOf(claim.item.id).lastError)
+        assertEquals(ChapterRevisionSweepReasons.sourceUnavailableReason(), itemOf(claim.item.id).lastError)
         assertEquals(1, itemOf(claim.item.id).attempts)
     }
 
@@ -611,7 +634,7 @@ class ChapterRevisionSweepTest : ApplicationTest() {
         assertTrue(outcome is ChapterRevisionSweepOutcome.Completed)
         assertEquals(0, revisionCount(mangaId))
         assertEquals(ChapterRevisionSweepItemState.SKIPPED, itemOf(claim.item.id).state)
-        assertEquals(ChapterRevisionSweep.noArchivedBaselineReason(), itemOf(claim.item.id).lastError)
+        assertEquals(ChapterRevisionSweepReasons.noArchivedBaselineReason(), itemOf(claim.item.id).lastError)
         assertNull(ChapterRevisionSweep.getActiveSession())
     }
 
@@ -632,7 +655,7 @@ class ChapterRevisionSweepTest : ApplicationTest() {
         processAndSettle(secondClaim)
 
         assertEquals(ChapterRevisionSweepItemState.SKIPPED, itemOf(secondClaim.item.id).state)
-        assertEquals(ChapterRevisionSweep.openSweepCandidateReason(), itemOf(secondClaim.item.id).lastError)
+        assertEquals(ChapterRevisionSweepReasons.openSweepCandidateReason(), itemOf(secondClaim.item.id).lastError)
         assertEquals(2, revisionCount(mangaId))
     }
 
@@ -697,7 +720,7 @@ class ChapterRevisionSweepTest : ApplicationTest() {
         val secondOutcome = processAndSettle(secondClaim)
         assertTrue(secondOutcome is ChapterRevisionSweepOutcome.Completed)
         assertEquals(ChapterRevisionSweepItemState.SKIPPED, itemOf(secondClaim.item.id).state)
-        assertEquals(ChapterRevisionSweep.openSweepCandidateReason(), itemOf(secondClaim.item.id).lastError)
+        assertEquals(ChapterRevisionSweepReasons.openSweepCandidateReason(), itemOf(secondClaim.item.id).lastError)
         assertEquals(2, revisionCount(mangaId), "a skipped later sweep must not record another candidate")
     }
 
@@ -784,7 +807,7 @@ class ChapterRevisionSweepTest : ApplicationTest() {
         assertTrue(ChapterRevision.unchangedRevisionsAwaitingCleanup(10).any { it.id == candidate.id })
 
         // the staged pages are removed and the pending-cleanup marker is cleared
-        val cleanup = sweepCleanupUnchangedStaging(stagingRoot = stagingRoot)
+        val cleanup = ChapterRevisionSweepExecutor.cleanupUnchangedStaging(stagingRoot = stagingRoot)
         assertEquals(1, cleanup.removed)
         assertFalse(staged.exists())
         assertNull(ChapterRevision.getRevision(candidate.id)!!.candidatePath)
@@ -1028,7 +1051,14 @@ class ChapterRevisionSweepTest : ApplicationTest() {
         assertEquals(next.id, ChapterRevision.unchangedRevisionsAwaitingCleanup(1, BASE_NOW + 60).single().id)
 
         // so the next pass cleans the revision behind it instead of spinning on the deferred one
-        val cleanup = sweepCleanupUnchangedStaging(limit = 1, stagingRoot = stagingRoot, retrySeconds = 300, now = BASE_NOW + 60)
+        val cleanup =
+            ChapterRevisionSweepExecutor.cleanupUnchangedStaging(
+                limit = 1,
+                stagingRoot = stagingRoot,
+                retrySeconds = 300,
+                now =
+                    BASE_NOW + 60,
+            )
         assertEquals(1, cleanup.removed)
         assertEquals(0, cleanup.deferred)
         assertNull(ChapterRevision.getRevision(next.id)!!.candidatePath)
@@ -1061,7 +1091,7 @@ class ChapterRevisionSweepTest : ApplicationTest() {
         assertEquals(BASE_NOW, ChapterRevision.getRevision(candidate.id)!!.comparisonCleanupDueAt)
         assertEquals(BASE_NOW, ChapterRevision.nextUnchangedCleanupDueAt(BASE_NOW))
 
-        assertEquals(1, sweepCleanupUnchangedStaging(stagingRoot = stagingRoot, now = BASE_NOW).removed)
+        assertEquals(1, ChapterRevisionSweepExecutor.cleanupUnchangedStaging(stagingRoot = stagingRoot, now = BASE_NOW).removed)
         assertNull(ChapterRevision.getRevision(candidate.id)!!.candidatePath)
         assertNull(ChapterRevision.getRevision(candidate.id)!!.comparisonCleanupDueAt)
         // nothing is left to remove, so the worker sleeps instead of polling
@@ -1108,13 +1138,13 @@ class ChapterRevisionSweepTest : ApplicationTest() {
         assertEquals(behind.id, ChapterRevision.unchangedRevisionsAwaitingCleanup(10, BASE_NOW).single().id)
         assertEquals(BASE_NOW, ChapterRevision.nextUnchangedCleanupDueAt(BASE_NOW))
 
-        assertEquals(1, sweepCleanupUnchangedStaging(limit = 1, stagingRoot = stagingRoot, now = BASE_NOW).removed)
+        assertEquals(1, ChapterRevisionSweepExecutor.cleanupUnchangedStaging(limit = 1, stagingRoot = stagingRoot, now = BASE_NOW).removed)
         assertNull(ChapterRevision.getRevision(behind.id)!!.candidatePath)
 
         // once that row is gone the next wait is the deferred instant, so the worker sleeps instead of
         // re-checking, and an immediate pass has nothing left to attempt at all - no hot loop
         assertEquals(BASE_NOW + 300, ChapterRevision.nextUnchangedCleanupDueAt(BASE_NOW))
-        val empty = sweepCleanupUnchangedStaging(stagingRoot = stagingRoot, retrySeconds = 300, now = BASE_NOW)
+        val empty = ChapterRevisionSweepExecutor.cleanupUnchangedStaging(stagingRoot = stagingRoot, retrySeconds = 300, now = BASE_NOW)
         assertEquals(0, empty.removed)
         assertEquals(0, empty.deferred)
         assertNotNull(
@@ -1126,7 +1156,12 @@ class ChapterRevisionSweepTest : ApplicationTest() {
         assertTrue(ChapterRevision.unchangedRevisionsAwaitingCleanup(10, BASE_NOW + 300).any { it.id == failing.id })
         assertEquals(
             1,
-            sweepCleanupUnchangedStaging(stagingRoot = stagingRoot, retrySeconds = 300, now = BASE_NOW + 300).removed,
+            ChapterRevisionSweepExecutor
+                .cleanupUnchangedStaging(
+                    stagingRoot = stagingRoot,
+                    retrySeconds = 300,
+                    now = BASE_NOW + 300,
+                ).removed,
         )
         assertNull(ChapterRevision.getRevision(failing.id)!!.candidatePath)
         assertNull(ChapterRevision.nextUnchangedCleanupDueAt(BASE_NOW + 300))

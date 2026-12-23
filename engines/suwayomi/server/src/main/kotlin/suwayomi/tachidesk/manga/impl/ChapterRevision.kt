@@ -36,10 +36,6 @@ import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
 import suwayomi.tachidesk.manga.model.dataclass.ChapterDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionRollbackDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepItemState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepSessionState
-import suwayomi.tachidesk.manga.model.dataclass.MangaAcquisitionPolicy
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionRollbackTable
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionSweepItemTable
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionSweepSessionTable
@@ -67,11 +63,18 @@ import yominexus.core.ChapterRevisionDisposition
 import yominexus.core.ChapterRevisionIntegrityState
 import yominexus.core.ChapterRevisionMetadataField
 import yominexus.core.ChapterRevisionReviewAction
+import yominexus.core.ChapterRevisionRollbackDataClass
 import yominexus.core.ChapterRevisionSignalConfidence
 import yominexus.core.ChapterRevisionStore
+import yominexus.core.ChapterRevisionSweepItemState
+import yominexus.core.ChapterRevisionSweepReasons
+import yominexus.core.ChapterRevisionSweepSessionState
 import yominexus.core.ChapterVisualAnalysisState
+import yominexus.core.MangaAcquisitionPolicy
 import yominexus.core.canonicalMemoObject
+import yominexus.core.deletionStartedOrPayloadGone
 import yominexus.core.epochSecondAfter
+import yominexus.core.retentionPayloadGoneStates
 import yominexus.core.saturatingEpochAdd
 import java.time.Instant
 
@@ -126,31 +129,6 @@ data class ChapterRevisionDiscovery(
     val reason: ChapterRevisionDiscoveryReason,
     val changedMetadataFields: List<ChapterRevisionMetadataField> = emptyList(),
 )
-
-/**
- * Retention states whose archived payload is already gone or being deleted.
- *
- * Such a revision must not occupy a retention slot: it can no longer serve as a readable historical
- * copy, and counting it would silently keep fewer payloads than the policy asks for.
- */
-internal val retentionPayloadGoneStates =
-    listOf(
-        ChapterRetentionState.DELETING,
-        ChapterRetentionState.REMOTE_DELETE_PENDING,
-        ChapterRetentionState.PRUNED,
-    )
-
-/**
- * True once the archived payload of a revision can no longer be read: its mounted copy was deleted or
- * a deletion is in flight.
- *
- * Such a revision can no longer serve as a historical copy of its chapter, so it must never occupy a
- * retention slot and must never be returned to RETAINED. The integrity audit asks the same question
- * before it checks an artifact: the archive having removed a payload on purpose is not the same fact
- * as a payload that went missing.
- */
-internal fun ChapterRevisionDataClass.deletionStartedOrPayloadGone(): Boolean =
-    deletedAt != null || retentionState in retentionPayloadGoneStates
 
 /**
  * Durable backlog of chapter revision candidates.
@@ -472,7 +450,12 @@ object ChapterRevision : ChapterRevisionStore {
                         .limit(1)
                         .any()
             if (!installedSource) {
-                ChapterRevisionSweep.markItemSkipped(sweepItemId, sweepSessionId, ChapterRevisionSweep.sourceUnavailableReason(), now)
+                ChapterRevisionSweep.markItemSkipped(
+                    sweepItemId,
+                    sweepSessionId,
+                    ChapterRevisionSweepReasons.sourceUnavailableReason(),
+                    now,
+                )
                 return@transaction
             }
 
@@ -487,7 +470,12 @@ object ChapterRevision : ChapterRevisionStore {
                     }.limit(1)
                     .any()
             if (!hasActiveBaseline) {
-                ChapterRevisionSweep.markItemSkipped(sweepItemId, sweepSessionId, ChapterRevisionSweep.noArchivedBaselineReason(), now)
+                ChapterRevisionSweep.markItemSkipped(
+                    sweepItemId,
+                    sweepSessionId,
+                    ChapterRevisionSweepReasons.noArchivedBaselineReason(),
+                    now,
+                )
                 return@transaction
             }
 
@@ -500,7 +488,12 @@ object ChapterRevision : ChapterRevisionStore {
                     }.limit(1)
                     .any()
             if (openCandidate) {
-                ChapterRevisionSweep.markItemSkipped(sweepItemId, sweepSessionId, ChapterRevisionSweep.openSweepCandidateReason(), now)
+                ChapterRevisionSweep.markItemSkipped(
+                    sweepItemId,
+                    sweepSessionId,
+                    ChapterRevisionSweepReasons.openSweepCandidateReason(),
+                    now,
+                )
                 return@transaction
             }
 
@@ -710,9 +703,9 @@ object ChapterRevision : ChapterRevisionStore {
      * and a crash in between must not leak it. The staged path is therefore the pending-cleanup
      * marker, exactly like a confirmed revision's.
      */
-    fun unchangedRevisionsAwaitingCleanup(
+    override fun unchangedRevisionsAwaitingCleanup(
         limit: Int,
-        now: Long = Instant.now().epochSecond,
+        now: Long,
     ): List<ChapterRevisionDataClass> =
         transaction {
             ChapterRevisionTable

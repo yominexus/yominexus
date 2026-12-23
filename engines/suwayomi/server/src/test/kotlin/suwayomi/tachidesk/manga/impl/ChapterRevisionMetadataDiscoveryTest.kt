@@ -25,7 +25,6 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import suwayomi.tachidesk.manga.impl.util.lang.EMPTY
 import suwayomi.tachidesk.manga.impl.util.source.StubSource
-import suwayomi.tachidesk.manga.model.dataclass.MangaAcquisitionPolicy
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionTable
 import suwayomi.tachidesk.manga.model.table.ChapterTable
 import suwayomi.tachidesk.manga.model.table.MangaTable
@@ -49,6 +48,7 @@ import yominexus.core.ChapterRevisionDiscoveryReason
 import yominexus.core.ChapterRevisionMetadataField
 import yominexus.core.ChapterRevisionSignalConfidence
 import yominexus.core.ChapterSource
+import yominexus.core.MangaAcquisitionPolicy
 import yominexus.core.SourcePage
 import yominexus.core.canonicalMemoObject
 import java.io.File

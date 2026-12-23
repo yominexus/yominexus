@@ -4,9 +4,9 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import suwayomi.tachidesk.manga.model.dataclass.MangaAcquisitionPolicy
 import suwayomi.tachidesk.server.database.migration.M0080_ArchiveDefaultAcquisitionPolicy
 import suwayomi.tachidesk.test.ApplicationTest
+import yominexus.core.MangaAcquisitionPolicy
 import java.sql.Connection
 import java.sql.DriverManager
 

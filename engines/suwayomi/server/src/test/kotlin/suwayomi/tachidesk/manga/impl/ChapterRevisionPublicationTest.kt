@@ -25,7 +25,6 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import suwayomi.tachidesk.manga.model.dataclass.ChapterDataClass
 import suwayomi.tachidesk.manga.model.dataclass.ContentWarning
-import suwayomi.tachidesk.manga.model.dataclass.MangaAcquisitionPolicy
 import suwayomi.tachidesk.manga.model.table.ChapterPublicationEventTable
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionTable
 import suwayomi.tachidesk.manga.model.table.ChapterTable
@@ -49,6 +48,7 @@ import yominexus.core.ChapterRevisionLibrary
 import yominexus.core.ChapterRevisionPublicationLoop
 import yominexus.core.ChapterRevisionPublicationProcessor
 import yominexus.core.ChapterRevisionReviewAction
+import yominexus.core.MangaAcquisitionPolicy
 import yominexus.core.publicationTemporaryFile
 import java.io.File
 import java.security.MessageDigest

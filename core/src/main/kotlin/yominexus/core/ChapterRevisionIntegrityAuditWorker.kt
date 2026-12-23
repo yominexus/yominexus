@@ -1,29 +1,103 @@
-package suwayomi.tachidesk.manga.impl
+package yominexus.core
 
 /*
  * Copyright (C) Contributors to the Suwayomi project
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
-import suwayomi.tachidesk.manga.model.dataclass.ChapterIntegrityAuditItemDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterIntegrityAuditItemState
-import suwayomi.tachidesk.server.serverConfig
-import yominexus.core.ArchiveAbsenceVerification
-import yominexus.core.ArchiveIntegrityVerification
-import yominexus.core.ArchiveIntegrityVerifier
-import yominexus.core.ChapterRevisionArchiveArtifact
-import yominexus.core.ChapterRevisionDataClass
-import yominexus.core.ChapterRevisionIntegrityState
-import yominexus.core.ChapterRevisionWorkerLoop
-import yominexus.core.RcloneArchiveIntegrityVerifier
-import yominexus.core.waitMillisUntil
 import java.time.Instant
 
 private val logger = KotlinLogging.logger {}
+
+/** One claimed revision together with the run settings it has to be checked under. */
+data class ChapterIntegrityAuditClaim(
+    val item: ChapterIntegrityAuditItemDataClass,
+    val session: ChapterIntegrityAuditSessionDataClass,
+)
+
+/** What one automatic tick decided to do. */
+sealed interface ChapterIntegrityAuditTick {
+    data class Started(
+        val session: ChapterIntegrityAuditSessionDataClass,
+        val itemCount: Int,
+    ) : ChapterIntegrityAuditTick
+
+    /** the persisted due time has not been reached yet */
+    data object NotDue : ChapterIntegrityAuditTick
+
+    /** another audit owns the worker; the due time is deferred rather than retried in a loop */
+    data object Deferred : ChapterIntegrityAuditTick
+
+    data object NothingToAudit : ChapterIntegrityAuditTick
+}
+
+/** The sessions, items and schedule of the integrity audits, kept by whoever owns the database. */
+interface ChapterIntegrityAuditStore {
+    fun claimNextDueItem(now: Long = Instant.now().epochSecond): ChapterIntegrityAuditClaim?
+
+    /** Records a conclusive check together with the integrity state of its revision. */
+    fun completeItem(
+        claim: ChapterIntegrityAuditClaim,
+        itemState: ChapterIntegrityAuditItemState,
+        integrityState: ChapterRevisionIntegrityState,
+        error: String?,
+        now: Long = Instant.now().epochSecond,
+    )
+
+    fun failItem(
+        claim: ChapterIntegrityAuditClaim,
+        message: String,
+        now: Long = Instant.now().epochSecond,
+    )
+
+    fun markItemSkipped(
+        claim: ChapterIntegrityAuditClaim,
+        reason: String,
+        now: Long = Instant.now().epochSecond,
+    )
+
+    /** Puts an item back untouched because nothing could be checked at all. */
+    fun returnItemToPending(
+        claim: ChapterIntegrityAuditClaim,
+        reason: String,
+        now: Long = Instant.now().epochSecond,
+    )
+
+    /** Returns items a shutdown left claimed to the queue. */
+    fun recoverInterruptedItems(now: Long = Instant.now().epochSecond)
+
+    /** Earliest instant an item of a running session is due, or null without one. */
+    fun nextDueAt(now: Long = Instant.now().epochSecond): Long?
+
+    /** Earliest instant the schedule wants to run, or null while it is disabled. */
+    fun auditDueAt(
+        enabled: Boolean,
+        now: Long = Instant.now().epochSecond,
+    ): Long?
+
+    /** Creates the schedule if it does not exist yet. */
+    fun ensureSchedule(
+        intervalSeconds: Long,
+        now: Long = Instant.now().epochSecond,
+    ): ChapterIntegrityAuditScheduleDataClass
+
+    fun recordScheduleStartFailure(
+        deferSeconds: Long,
+        now: Long = Instant.now().epochSecond,
+    ): Boolean
+
+    /** Starts the scheduled audit if it is due. */
+    fun runDueOccurrence(
+        intervalSeconds: Long,
+        deferSeconds: Long,
+        newestPerManga: Int,
+        now: Long = Instant.now().epochSecond,
+    ): ChapterIntegrityAuditTick
+}
 
 /** What checking one archived revision established. */
 sealed interface ChapterIntegrityAuditOutcome {
@@ -69,9 +143,9 @@ sealed interface ChapterIntegrityAuditOutcome {
  */
 class ChapterRevisionIntegrityAuditProcessor(
     private val verifier: () -> ArchiveIntegrityVerifier,
-    private val loadRevision: (Int) -> ChapterRevisionDataClass? = { revisionId -> ChapterRevision.getRevision(revisionId) },
+    private val loadRevision: (Int) -> ChapterRevisionDataClass?,
 ) {
-    suspend fun process(claim: ChapterRevisionIntegrityAudit.Claim): ChapterIntegrityAuditOutcome {
+    suspend fun process(claim: ChapterIntegrityAuditClaim): ChapterIntegrityAuditOutcome {
         val item = claim.item
 
         val revisionId =
@@ -203,31 +277,14 @@ class ChapterRevisionIntegrityAuditProcessor(
  * the honest answer, rather than recording findings nobody verified.
  */
 class ChapterRevisionIntegrityAuditLoop(
+    private val store: ChapterIntegrityAuditStore,
     private val processor: ChapterRevisionIntegrityAuditProcessor,
-    private val enabled: () -> Boolean = { serverConfig.chapterIntegrityAuditEnabled.value },
-    private val verifierConfigured: () -> Boolean = { ArchiveRemote.isConfigured },
-    private val intervalSeconds: () -> Long = { serverConfig.chapterIntegrityAuditIntervalDays.value.toLong() * SECONDS_PER_DAY },
-    newestPerManga: () -> Int = { serverConfig.chapterIntegrityAuditRecentRevisions.value },
-    private val deferSeconds: () -> Long = { serverConfig.chapterIntegrityAuditRetrySeconds.value.toLong() },
-    private val claim: (Long) -> ChapterRevisionIntegrityAudit.Claim? = { now ->
-        ChapterRevisionIntegrityAudit.claimNextDueItem(now)
-    },
-    private val complete: (ChapterRevisionIntegrityAudit.Claim, ChapterIntegrityAuditOutcome, Long) -> Unit = { claim, outcome, now ->
-        recordAuditOutcome(claim, outcome, now)
-    },
-    recoverInterrupted: (Long) -> Unit = { now -> ChapterRevisionIntegrityAudit.recoverInterruptedItems(now) },
-    nextItemDueAt: (Long) -> Long? = { now -> ChapterRevisionIntegrityAudit.nextDueAt(now) },
-    scheduleDueAt: () -> Long? = { ChapterRevisionIntegrityAudit.auditDueAt(enabled()) },
+    private val enabled: () -> Boolean,
+    private val verifierConfigured: () -> Boolean,
+    private val intervalSeconds: () -> Long,
+    private val newestPerManga: () -> Int,
+    private val deferSeconds: () -> Long,
     private val now: () -> Long = { Instant.now().epochSecond },
-    /**
-     * Runs one automatic occurrence of the persisted schedule.
-     *
-     * Injectable so a test can prove how a failing start is retried without staging a database failure
-     * of its own; production always uses the persisted schedule.
-     */
-    private val scheduledTick: (Long) -> ChapterRevisionIntegrityAudit.TickOutcome = { current ->
-        ChapterRevisionIntegrityAudit.runScheduledTick(intervalSeconds(), deferSeconds(), newestPerManga(), current)
-    },
 ) {
     private val loop =
         ChapterRevisionWorkerLoop(
@@ -235,8 +292,8 @@ class ChapterRevisionIntegrityAuditLoop(
             beforeFirstDrain = {
                 // A shutdown can leave a revision claimed but unchecked, and the schedule has to exist
                 // before the worker can decide anything about it.
-                recoverInterrupted(now())
-                ChapterRevisionIntegrityAudit.ensureSchedule(intervalSeconds())
+                store.recoverInterruptedItems(now())
+                store.ensureSchedule(intervalSeconds())
             },
             // Without a configured remote nothing can be checked at all, so the worker sleeps until an
             // explicit wake instead of waking up once per second only to find that out again. With one,
@@ -246,11 +303,11 @@ class ChapterRevisionIntegrityAuditLoop(
                     null
                 } else {
                     val current = now()
-                    val dueAt = listOfNotNull(nextItemDueAt(current), scheduleDueAt()).minOrNull()
+                    val dueAt = listOfNotNull(store.nextDueAt(current), store.auditDueAt(enabled())).minOrNull()
                     dueAt?.let { waitMillisUntil(it, current, MINIMUM_IDLE_MILLIS) }
                 }
             },
-            drainOnce = { drainAuditOnce() },
+            drainOnce = { drainOnce() },
         )
 
     /**
@@ -262,19 +319,16 @@ class ChapterRevisionIntegrityAuditLoop(
      *
      * @return true when this iteration did something
      */
-    internal suspend fun drainAuditOnce(): Boolean {
+    suspend fun drainOnce(): Boolean {
         if (!verifierConfigured()) {
             return false
         }
 
         val current = now()
-        val started = drainScheduledTick(enabled, intervalSeconds, deferSeconds, now)
-        val claimed = claim(current)
-        if (claimed == null) {
-            return started
-        }
+        val started = drainScheduledTick()
+        val claimed = store.claimNextDueItem(current) ?: return started
 
-        processClaimed(processor, claimed, complete, now)
+        processClaimed(claimed)
         return true
     }
 
@@ -284,15 +338,9 @@ class ChapterRevisionIntegrityAuditLoop(
 
     fun notifyWorkAvailable() = loop.notifyWorkAvailable()
 
-    /** Checks one claim and records its outcome; internal so a test can drive a single iteration. */
-    internal suspend fun processClaimed(
-        processor: ChapterRevisionIntegrityAuditProcessor,
-        claimed: ChapterRevisionIntegrityAudit.Claim,
-        complete: (ChapterRevisionIntegrityAudit.Claim, ChapterIntegrityAuditOutcome, Long) -> Unit,
-        now: () -> Long,
-    ) {
+    private suspend fun processClaimed(claimed: ChapterIntegrityAuditClaim) {
         try {
-            complete(claimed, processor.process(claimed), now())
+            store.recordOutcome(claimed, processor.process(claimed), now())
         } catch (e: CancellationException) {
             // the claimed revision stays CHECKING and is returned to the queue on the next start, which
             // keeps its attempts intact instead of recording a shutdown as a failed check
@@ -300,7 +348,7 @@ class ChapterRevisionIntegrityAuditLoop(
         } catch (e: Throwable) {
             // one broken revision must never stop the run; its scheduled retry still stands
             logger.warn { "chapter integrity audit item ${claimed.item.id} could not be checked: ${e.javaClass.simpleName}" }
-            ChapterRevisionIntegrityAudit.failItem(claimed, "the check could not be run (${e.javaClass.simpleName})")
+            store.failItem(claimed, "the check could not be run (${e.javaClass.simpleName})")
         }
     }
 
@@ -313,22 +361,16 @@ class ChapterRevisionIntegrityAuditLoop(
      *
      * @return true when a scheduled run was really started
      */
-    fun drainScheduledTick(
-        enabled: () -> Boolean,
-        intervalSeconds: () -> Long,
-        deferSeconds: () -> Long,
-        now: () -> Long,
-    ): Boolean {
-        val current = now()
-
+    fun drainScheduledTick(): Boolean {
         if (!enabled()) {
             return false
         }
 
-        ChapterRevisionIntegrityAudit.ensureSchedule(intervalSeconds(), current)
+        val current = now()
+        store.ensureSchedule(intervalSeconds(), current)
 
         return try {
-            scheduledTick(current) is ChapterRevisionIntegrityAudit.TickOutcome.Started
+            store.runDueOccurrence(intervalSeconds(), deferSeconds(), newestPerManga(), current) is ChapterIntegrityAuditTick.Started
         } catch (e: CancellationException) {
             // a shutdown is not a failure of the occurrence: nothing is deferred and nothing is lost,
             // because an interrupted attempt never advanced the due instant
@@ -336,7 +378,7 @@ class ChapterRevisionIntegrityAuditLoop(
         } catch (e: Throwable) {
             // The exception *type* is logged, never its message, which can carry database details. A
             // crash before this commits costs one immediate retry, never the occurrence.
-            ChapterRevisionIntegrityAudit.recordScheduleStartFailure(deferSeconds(), current)
+            store.recordScheduleStartFailure(deferSeconds(), current)
             logger.warn {
                 "The scheduled chapter integrity audit could not be started and is retried after its backoff: " +
                     e.javaClass.simpleName
@@ -353,14 +395,14 @@ class ChapterRevisionIntegrityAuditLoop(
  * never disagree; a check that concluded nothing leaves the revision's integrity state alone until the
  * run either succeeds or gives up on it.
  */
-internal fun recordAuditOutcome(
-    claim: ChapterRevisionIntegrityAudit.Claim,
+fun ChapterIntegrityAuditStore.recordOutcome(
+    claim: ChapterIntegrityAuditClaim,
     outcome: ChapterIntegrityAuditOutcome,
     now: Long,
 ) {
     when (outcome) {
         ChapterIntegrityAuditOutcome.Verified -> {
-            ChapterRevisionIntegrityAudit.completeItem(
+            completeItem(
                 claim,
                 ChapterIntegrityAuditItemState.VERIFIED,
                 ChapterRevisionIntegrityState.VERIFIED,
@@ -370,7 +412,7 @@ internal fun recordAuditOutcome(
         }
 
         is ChapterIntegrityAuditOutcome.Missing -> {
-            ChapterRevisionIntegrityAudit.completeItem(
+            completeItem(
                 claim,
                 ChapterIntegrityAuditItemState.MISSING,
                 ChapterRevisionIntegrityState.MISSING,
@@ -380,7 +422,7 @@ internal fun recordAuditOutcome(
         }
 
         is ChapterIntegrityAuditOutcome.Corrupt -> {
-            ChapterRevisionIntegrityAudit.completeItem(
+            completeItem(
                 claim,
                 ChapterIntegrityAuditItemState.CORRUPT,
                 ChapterRevisionIntegrityState.CORRUPT,
@@ -390,55 +432,21 @@ internal fun recordAuditOutcome(
         }
 
         is ChapterIntegrityAuditOutcome.Inconclusive -> {
-            ChapterRevisionIntegrityAudit.failItem(claim, outcome.reason, now)
+            failItem(claim, outcome.reason, now)
         }
 
         ChapterIntegrityAuditOutcome.Blocked -> {
-            ChapterRevisionIntegrityAudit.returnItemToPending(claim, INTEGRITY_AUDIT_BLOCKED_REASON, now)
+            returnItemToPending(claim, INTEGRITY_AUDIT_BLOCKED_REASON, now)
         }
 
         is ChapterIntegrityAuditOutcome.Skipped -> {
-            ChapterRevisionIntegrityAudit.markItemSkipped(claim, outcome.reason, now)
+            markItemSkipped(claim, outcome.reason, now)
         }
     }
 }
 
+/** The bounded diagnostic a revision records when an audit could not check it at all. */
+const val INTEGRITY_AUDIT_BLOCKED_REASON = "no remote verifier is configured, so nothing was checked"
+
 /** Floor for the idle wait: a persisted due time in the past must not turn an idle wait into a busy loop. */
 private const val MINIMUM_IDLE_MILLIS = 1_000L
-
-private const val SECONDS_PER_DAY = 86_400L
-
-/**
- * Global entry point of the integrity audit worker and of its persisted schedule.
- *
- * The executor is what a settings change and a GraphQL mutation talk to, so nothing outside this file
- * has to know how the schedule is stored or how a revision is checked.
- */
-object ChapterRevisionIntegrityAuditExecutor {
-    private val loop by lazy {
-        ChapterRevisionIntegrityAuditLoop(processor = ChapterRevisionIntegrityAuditProcessor(verifier = { configuredVerifier() }))
-    }
-
-    internal fun configuredVerifier(): ArchiveIntegrityVerifier =
-        ArchiveRemote.verifier()?.let { RcloneArchiveIntegrityVerifier(it) } ?: ArchiveIntegrityVerifier.NOT_CONFIGURED
-
-    fun start() = loop.start()
-
-    fun stop() = loop.stop()
-
-    fun notifyWorkAvailable() = loop.notifyWorkAvailable()
-
-    /**
-     * Applies a settings change without a restart.
-     *
-     * A schedule that does not exist yet is created with the new interval, and an interval that got
-     * shorter is pulled in immediately; the worker is then woken so the change is observable at once
-     * instead of at the next due time.
-     */
-    fun configurationChanged() {
-        val intervalSeconds = serverConfig.chapterIntegrityAuditIntervalDays.value.toLong() * SECONDS_PER_DAY
-        ChapterRevisionIntegrityAudit.ensureSchedule(intervalSeconds)
-        ChapterRevisionIntegrityAudit.reschedule(intervalSeconds)
-        notifyWorkAvailable()
-    }
-}

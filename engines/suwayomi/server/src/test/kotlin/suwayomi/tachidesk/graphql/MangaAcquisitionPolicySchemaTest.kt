@@ -10,8 +10,8 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeAll
 import org.junit.jupiter.api.Test
 import suwayomi.tachidesk.graphql.server.GraphQLSchemaProvider
-import suwayomi.tachidesk.manga.model.dataclass.MangaAcquisitionPolicy
 import suwayomi.tachidesk.test.ApplicationTest
+import yominexus.core.MangaAcquisitionPolicy
 
 class MangaAcquisitionPolicySchemaTest {
     companion object {

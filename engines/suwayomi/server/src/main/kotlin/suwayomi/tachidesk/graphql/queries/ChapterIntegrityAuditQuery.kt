@@ -32,11 +32,11 @@ import suwayomi.tachidesk.graphql.types.ChapterIntegrityAuditScheduleType
 import suwayomi.tachidesk.graphql.types.ChapterIntegrityAuditSessionNodeList
 import suwayomi.tachidesk.graphql.types.ChapterIntegrityAuditSessionType
 import suwayomi.tachidesk.manga.impl.ChapterRevisionIntegrityAudit
-import suwayomi.tachidesk.manga.model.dataclass.ChapterIntegrityAuditItemState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterIntegrityAuditSessionState
 import suwayomi.tachidesk.manga.model.table.ChapterIntegrityAuditItemTable
 import suwayomi.tachidesk.manga.model.table.ChapterIntegrityAuditSessionTable
 import suwayomi.tachidesk.manga.model.table.toDataClass
+import yominexus.core.ChapterIntegrityAuditItemState
+import yominexus.core.ChapterIntegrityAuditSessionState
 
 /**
  * Read access to archive integrity audits.

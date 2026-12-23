@@ -18,7 +18,6 @@ import org.jetbrains.exposed.v1.jdbc.update
 import suwayomi.tachidesk.manga.impl.util.source.GetSource
 import suwayomi.tachidesk.manga.model.dataclass.ArchiveBootstrapItemDataClass
 import suwayomi.tachidesk.manga.model.dataclass.ArchiveBootstrapItemState
-import suwayomi.tachidesk.manga.model.dataclass.MangaAcquisitionPolicy
 import suwayomi.tachidesk.manga.model.table.ArchiveBootstrapItemTable
 import suwayomi.tachidesk.manga.model.table.ChapterTable
 import suwayomi.tachidesk.manga.model.table.MangaTable
@@ -26,6 +25,7 @@ import suwayomi.tachidesk.manga.model.table.MangaUserTable
 import suwayomi.tachidesk.manga.model.table.toDataClass
 import suwayomi.tachidesk.server.user.ARCHIVE_OWNER_ID
 import yominexus.core.ChapterRevisionWorkerLoop
+import yominexus.core.MangaAcquisitionPolicy
 import yominexus.core.waitMillisUntil
 import java.time.Instant
 

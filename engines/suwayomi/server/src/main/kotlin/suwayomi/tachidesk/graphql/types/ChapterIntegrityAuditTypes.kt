@@ -9,14 +9,14 @@ package suwayomi.tachidesk.graphql.types
 
 import suwayomi.tachidesk.graphql.server.primitives.Cursor
 import suwayomi.tachidesk.graphql.server.primitives.PageInfo
-import suwayomi.tachidesk.manga.model.dataclass.ChapterIntegrityAuditItemDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterIntegrityAuditItemState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterIntegrityAuditKind
-import suwayomi.tachidesk.manga.model.dataclass.ChapterIntegrityAuditProgress
-import suwayomi.tachidesk.manga.model.dataclass.ChapterIntegrityAuditScheduleDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterIntegrityAuditSessionDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterIntegrityAuditSessionState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionRollbackDataClass
+import yominexus.core.ChapterIntegrityAuditItemDataClass
+import yominexus.core.ChapterIntegrityAuditItemState
+import yominexus.core.ChapterIntegrityAuditKind
+import yominexus.core.ChapterIntegrityAuditProgress
+import yominexus.core.ChapterIntegrityAuditScheduleDataClass
+import yominexus.core.ChapterIntegrityAuditSessionDataClass
+import yominexus.core.ChapterIntegrityAuditSessionState
+import yominexus.core.ChapterRevisionRollbackDataClass
 
 /**
  * One archive integrity audit run.

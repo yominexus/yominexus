@@ -8,9 +8,9 @@ package suwayomi.tachidesk.server.database.migration
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import de.neonew.exposed.migrations.helpers.SQLMigration
-import suwayomi.tachidesk.manga.model.dataclass.ChapterIntegrityAuditItemState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterIntegrityAuditKind
-import suwayomi.tachidesk.manga.model.dataclass.ChapterIntegrityAuditSessionState
+import yominexus.core.ChapterIntegrityAuditItemState
+import yominexus.core.ChapterIntegrityAuditKind
+import yominexus.core.ChapterIntegrityAuditSessionState
 import yominexus.core.ChapterRevisionIntegrityState
 
 // Adds the archive integrity audit and the rollback record.

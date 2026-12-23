@@ -22,7 +22,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import suwayomi.tachidesk.manga.model.dataclass.ChapterDataClass
-import suwayomi.tachidesk.manga.model.dataclass.MangaAcquisitionPolicy
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionTable
 import suwayomi.tachidesk.manga.model.table.ChapterTable
 import suwayomi.tachidesk.manga.model.table.MangaTable
@@ -42,6 +41,7 @@ import yominexus.core.ChapterRevisionDiscoveryReason
 import yominexus.core.ChapterRevisionDisposition
 import yominexus.core.ChapterRevisionMetadataField
 import yominexus.core.ChapterRevisionSignalConfidence
+import yominexus.core.MangaAcquisitionPolicy
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class ChapterRevisionTest : ApplicationTest() {

@@ -19,8 +19,8 @@ import suwayomi.tachidesk.manga.model.dataclass.BackupRestoreJobAuditDataClass
 import suwayomi.tachidesk.manga.model.dataclass.BackupRestoreJobDataClass
 import suwayomi.tachidesk.manga.model.dataclass.BackupRestoreJobState
 import suwayomi.tachidesk.manga.model.dataclass.BackupRestorePhase
-import suwayomi.tachidesk.manga.model.dataclass.MangaAcquisitionPolicy
 import suwayomi.tachidesk.manga.model.table.columns.truncatingVarchar
+import yominexus.core.MangaAcquisitionPolicy
 
 /**
  * One durable protobuf backup restore.

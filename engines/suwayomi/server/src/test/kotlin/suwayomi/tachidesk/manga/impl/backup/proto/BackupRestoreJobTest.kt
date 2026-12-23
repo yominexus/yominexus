@@ -34,13 +34,13 @@ import suwayomi.tachidesk.manga.model.dataclass.BackupRestoreHandoffState
 import suwayomi.tachidesk.manga.model.dataclass.BackupRestoreJobDataClass
 import suwayomi.tachidesk.manga.model.dataclass.BackupRestoreJobState
 import suwayomi.tachidesk.manga.model.dataclass.BackupRestorePhase
-import suwayomi.tachidesk.manga.model.dataclass.MangaAcquisitionPolicy
 import suwayomi.tachidesk.manga.model.table.BackupRestoreJobAuditTable
 import suwayomi.tachidesk.manga.model.table.BackupRestoreJobTable
 import suwayomi.tachidesk.manga.model.table.MangaTable
 import suwayomi.tachidesk.manga.model.table.toDataClass
 import suwayomi.tachidesk.test.ApplicationTest
 import suwayomi.tachidesk.test.clearTables
+import yominexus.core.MangaAcquisitionPolicy
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException

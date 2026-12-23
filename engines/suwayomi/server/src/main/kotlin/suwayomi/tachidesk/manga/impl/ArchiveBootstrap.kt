@@ -35,7 +35,6 @@ import suwayomi.tachidesk.manga.model.dataclass.ArchiveBootstrapProgress
 import suwayomi.tachidesk.manga.model.dataclass.ArchiveBootstrapSessionDataClass
 import suwayomi.tachidesk.manga.model.dataclass.ArchiveBootstrapState
 import suwayomi.tachidesk.manga.model.dataclass.ArchiveBootstrapUnresolvedSource
-import suwayomi.tachidesk.manga.model.dataclass.MangaAcquisitionPolicy
 import suwayomi.tachidesk.manga.model.table.ArchiveBootstrapItemTable
 import suwayomi.tachidesk.manga.model.table.ArchiveBootstrapSessionTable
 import suwayomi.tachidesk.manga.model.table.MangaTable
@@ -43,6 +42,7 @@ import suwayomi.tachidesk.manga.model.table.encodeArchiveBootstrapCategoryIds
 import suwayomi.tachidesk.manga.model.table.toDataClass
 import suwayomi.tachidesk.server.serverConfig
 import suwayomi.tachidesk.server.user.ARCHIVE_OWNER_ID
+import yominexus.core.MangaAcquisitionPolicy
 import yominexus.core.saturatingEpochAdd
 import java.time.Instant
 

@@ -9,14 +9,14 @@ package suwayomi.tachidesk.graphql.types
 
 import suwayomi.tachidesk.graphql.server.primitives.Cursor
 import suwayomi.tachidesk.graphql.server.primitives.PageInfo
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepItemDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepItemState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepKind
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepProgress
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepScheduleDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepSessionDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepSessionState
-import suwayomi.tachidesk.manga.model.dataclass.MangaAcquisitionPolicy
+import yominexus.core.ChapterRevisionSweepItemDataClass
+import yominexus.core.ChapterRevisionSweepItemState
+import yominexus.core.ChapterRevisionSweepKind
+import yominexus.core.ChapterRevisionSweepProgress
+import yominexus.core.ChapterRevisionSweepScheduleDataClass
+import yominexus.core.ChapterRevisionSweepSessionDataClass
+import yominexus.core.ChapterRevisionSweepSessionState
+import yominexus.core.MangaAcquisitionPolicy
 
 /**
  * One revision sweep run.

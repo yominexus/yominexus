@@ -11,14 +11,14 @@ import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.Table
 import org.jetbrains.exposed.v1.core.dao.id.IntIdTable
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepItemDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepItemState
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepKind
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepScheduleDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepSessionDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionSweepSessionState
-import suwayomi.tachidesk.manga.model.dataclass.MangaAcquisitionPolicy
 import suwayomi.tachidesk.manga.model.table.columns.truncatingVarchar
+import yominexus.core.ChapterRevisionSweepItemDataClass
+import yominexus.core.ChapterRevisionSweepItemState
+import yominexus.core.ChapterRevisionSweepKind
+import yominexus.core.ChapterRevisionSweepScheduleDataClass
+import yominexus.core.ChapterRevisionSweepSessionDataClass
+import yominexus.core.ChapterRevisionSweepSessionState
+import yominexus.core.MangaAcquisitionPolicy
 
 /**
  * Durable revision sweep session.

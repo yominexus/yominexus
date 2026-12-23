@@ -37,7 +37,7 @@ object ChapterRevisionAcquisitionExecutor {
                     onCleanupDeferred = { ChapterRevisionSweepExecutor.notifyWorkAvailable() },
                     onVisualAnalysisDue = { ChapterRevisionVisualAnalysisExecutor.notifyWorkAvailable() },
                 ),
-            cleanupStaging = { sweepCleanupUnchangedStaging(stagingRoot = File(applicationDirs.archiveStagingRoot)) },
+            cleanupStaging = { ChapterRevisionSweepExecutor.cleanupUnchangedStaging() },
         )
     }
 

@@ -46,6 +46,7 @@ import yominexus.core.ChapterRevisionArchiveManifestVisualAnalysis
 import yominexus.core.ChapterRevisionCbz
 import yominexus.core.ChapterRevisionClassificationOutcome
 import yominexus.core.ChapterRevisionComparisonState
+import yominexus.core.ChapterRevisionComparisonSummary
 import yominexus.core.ChapterRevisionDataClass
 import yominexus.core.ChapterRevisionDiscoveryReason
 import yominexus.core.ChapterRevisionDisposition
@@ -56,6 +57,9 @@ import yominexus.core.ChapterRevisionPageImages
 import yominexus.core.ChapterRevisionStaging
 import yominexus.core.ChapterRevisionThumbnailSide
 import yominexus.core.ChapterRevisionThumbnails
+import yominexus.core.ChapterRevisionVisualAnalysisLoop
+import yominexus.core.ChapterRevisionVisualAnalysisProcessor
+import yominexus.core.ChapterRevisionVisualCommit
 import yominexus.core.ChapterRevisionVisualComparison
 import yominexus.core.ChapterVisualAnalysisFailure
 import yominexus.core.ChapterVisualAnalysisState
@@ -216,6 +220,7 @@ class ChapterRevisionVisualAnalysisTest : ApplicationTest() {
         onArchiveDue: () -> Unit = {},
         onCleanupDue: () -> Unit = {},
     ) = ChapterRevisionVisualAnalysisProcessor(
+        store = ChapterRevisionComparisonStore,
         stagingRoot = { stagingRoot },
         archiveRoot = { archiveRoot },
         hammingThreshold = { 2 },
@@ -233,6 +238,7 @@ class ChapterRevisionVisualAnalysisTest : ApplicationTest() {
         maxAttempts: Int = 3,
         onArchiveDue: () -> Unit = {},
     ) = ChapterRevisionVisualAnalysisLoop(
+        store = ChapterRevisionComparisonStore,
         processor = processor,
         stagingRoot = { stagingRoot },
         retryIntervalSeconds = { 300 },
