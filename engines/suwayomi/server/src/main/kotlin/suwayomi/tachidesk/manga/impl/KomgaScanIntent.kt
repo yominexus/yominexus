@@ -21,10 +21,11 @@ import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
 import suwayomi.tachidesk.manga.impl.util.lang.isDuplicateKeyViolation
-import suwayomi.tachidesk.manga.model.dataclass.KomgaScanIntentDataClass
-import suwayomi.tachidesk.manga.model.dataclass.KomgaScanState
 import suwayomi.tachidesk.manga.model.table.KomgaScanIntentTable
 import suwayomi.tachidesk.manga.model.table.toDataClass
+import yominexus.core.KomgaScanIntentDataClass
+import yominexus.core.KomgaScanState
+import yominexus.core.KomgaScanStore
 import yominexus.core.saturatingEpochAdd
 import java.time.Instant
 
@@ -39,7 +40,7 @@ import java.time.Instant
  * Every state transition is a guarded, transactional update, so a second actor (a stale worker, a
  * restart recovery) can never resurrect or overwrite a newer decision.
  */
-object KomgaScanIntent {
+object KomgaScanIntent : KomgaScanStore {
     /** The intent is a singleton row: one configured Komga library, one coalesced rescan. */
     private const val SINGLETON_ID = 1
 
@@ -59,8 +60,8 @@ object KomgaScanIntent {
      * that is already running belongs to an older request by definition, and its completion has to be
      * recognised as stale instead of clearing the newer request.
      */
-    fun requestScan(
-        now: Long = Instant.now().epochSecond,
+    override fun requestScan(
+        now: Long,
         debounceSeconds: Long,
     ): KomgaScanIntentDataClass {
         var attempt = 1
@@ -132,7 +133,7 @@ object KomgaScanIntent {
      * Only an operator asks for this, so it is not debounced: the point of the request is to scan
      * now, not to wait out a quiet period.
      */
-    fun requestImmediateScan(now: Long = Instant.now().epochSecond): KomgaScanIntentDataClass = requestScan(now = now, debounceSeconds = 0)
+    override fun requestImmediateScan(now: Long): KomgaScanIntentDataClass = requestScan(now = now, debounceSeconds = 0)
 
     /**
      * Requeues a failed intent, which is what an explicit retry or a configuration change does.
@@ -158,7 +159,7 @@ object KomgaScanIntent {
      * The claim copies the current generation into the row, which is the fencing token of this
      * attempt: every later outcome is applied only while that token still matches.
      */
-    fun claimDueScan(now: Long = Instant.now().epochSecond): KomgaScanIntentDataClass? =
+    override fun claimDueScan(now: Long): KomgaScanIntentDataClass? =
         transaction {
             val candidate =
                 KomgaScanIntentTable
@@ -192,9 +193,9 @@ object KomgaScanIntent {
      * library changed again after the scan started, so the intent returns to PENDING instead of being
      * marked complete by an outcome that no longer describes it.
      */
-    fun completeScan(
+    override fun completeScan(
         runningGeneration: Long,
-        now: Long = Instant.now().epochSecond,
+        now: Long,
         debounceSeconds: Long,
     ): Boolean =
         transaction {
@@ -228,12 +229,12 @@ object KomgaScanIntent {
      * change. An attempt whose request was superseded only returns the intent to PENDING: the newer
      * request has not been attempted yet, so its outcome is still unknown.
      */
-    fun failScan(
+    override fun failScan(
         runningGeneration: Long,
         error: String,
         retryable: Boolean,
         retryAt: Long,
-        now: Long = Instant.now().epochSecond,
+        now: Long,
         debounceSeconds: Long,
     ): Boolean =
         transaction {
@@ -270,8 +271,8 @@ object KomgaScanIntent {
      * the generation is preserved and the attempt count keeps counting. The debounce is applied again
      * so a crash-looping process cannot hammer Komga at every startup.
      */
-    fun recoverInterruptedScan(
-        now: Long = Instant.now().epochSecond,
+    override fun recoverInterruptedScan(
+        now: Long,
         debounceSeconds: Long,
     ): Int =
         transaction {
@@ -290,9 +291,9 @@ object KomgaScanIntent {
      * would still be running to resolve it. The scan is due immediately: the shutdown interrupted
      * real work that is still outstanding.
      */
-    fun releaseClaim(
+    override fun releaseClaim(
         runningGeneration: Long,
-        now: Long = Instant.now().epochSecond,
+        now: Long,
     ): Boolean =
         transaction {
             val row = selectRowForUpdate() ?: return@transaction false
@@ -309,7 +310,7 @@ object KomgaScanIntent {
         }
 
     /** Earliest instant a pending scan is due, or null when nothing is scheduled. */
-    fun nextDueAt(now: Long = Instant.now().epochSecond): Long? =
+    override fun nextDueAt(now: Long): Long? =
         transaction {
             val dueNow =
                 KomgaScanIntentTable

@@ -13,8 +13,8 @@ import suwayomi.tachidesk.graphql.server.primitives.Node
 import suwayomi.tachidesk.graphql.server.primitives.NodeList
 import suwayomi.tachidesk.graphql.server.primitives.PageInfo
 import suwayomi.tachidesk.manga.impl.ChapterRevisionComparisonMediaRoutes
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionComparisonDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionComparisonPageDataClass
+import yominexus.core.ChapterRevisionComparisonDataClass
+import yominexus.core.ChapterRevisionComparisonPageDataClass
 import yominexus.core.ChapterRevisionPageAlignmentState
 import yominexus.core.ChapterRevisionThumbnailSide
 

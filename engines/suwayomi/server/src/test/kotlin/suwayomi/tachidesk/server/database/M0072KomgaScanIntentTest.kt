@@ -15,8 +15,8 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import suwayomi.tachidesk.manga.model.dataclass.KomgaScanState
 import suwayomi.tachidesk.server.database.migration.M0072_KomgaScanIntent
+import yominexus.core.KomgaScanState
 import java.util.UUID
 
 class M0072KomgaScanIntentTest {

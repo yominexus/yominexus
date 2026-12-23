@@ -28,7 +28,10 @@ import yominexus.core.ChapterArchivePageStream
 import yominexus.core.ChapterArchiveState
 import yominexus.core.ChapterRevisionArchiveArtifacts
 import yominexus.core.ChapterRevisionCbz
+import yominexus.core.ChapterRevisionComparisonMedia
+import yominexus.core.ChapterRevisionComparisonMediaResolver
 import yominexus.core.ChapterRevisionComparisonState
+import yominexus.core.ChapterRevisionMediaResolution
 import yominexus.core.ChapterRevisionPageImages
 import yominexus.core.ChapterRevisionStaging
 import yominexus.core.ChapterRevisionThumbnailSide
@@ -75,7 +78,10 @@ class ChapterRevisionComparisonMediaTest : ApplicationTest() {
         archiveRoot.deleteRecursively()
     }
 
-    private fun resolver() = ChapterRevisionComparisonMediaResolver(stagingRoot = { stagingRoot }, archiveRoot = { archiveRoot })
+    private fun resolver() =
+        ChapterRevisionComparisonMediaResolver(ChapterRevisionComparisonStore, ChapterRevision::getRevision, stagingRoot = {
+            stagingRoot
+        }, archiveRoot = { archiveRoot })
 
     // ---------------------------------------------------------------- fixtures
 

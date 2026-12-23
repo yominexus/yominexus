@@ -1,4 +1,4 @@
-package suwayomi.tachidesk.manga.impl
+package yominexus.core
 
 /*
  * Copyright (C) Contributors to the Suwayomi project
@@ -7,18 +7,22 @@ package suwayomi.tachidesk.manga.impl
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-import eu.kanade.tachiyomi.network.await
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeout
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import java.io.IOException
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
+import kotlin.coroutines.resumeWithException
 
 /** Header Komga expects for API-key authentication. */
 internal const val KOMGA_API_KEY_HEADER = "X-API-Key"
@@ -27,7 +31,7 @@ internal const val KOMGA_API_KEY_HEADER = "X-API-Key"
 internal const val KOMGA_MAX_DIAGNOSTIC_BYTES = 8_192L
 
 /** Persisted and logged reasons are bounded so a misbehaving endpoint cannot bloat the database. */
-internal const val KOMGA_MAX_REASON_LENGTH = 1_024
+const val KOMGA_MAX_REASON_LENGTH = 1_024
 
 private const val REDACTED = "[redacted]"
 
@@ -47,7 +51,7 @@ private val WHITESPACE = Regex("\\s+")
  * [request] carries everything a scan needs plus the values that must never be echoed back, so a
  * diagnostic produced anywhere below this boundary is redacted by construction.
  */
-internal sealed interface KomgaRescanConfiguration {
+sealed interface KomgaRescanConfiguration {
     data class Invalid(
         val reason: String,
     ) : KomgaRescanConfiguration
@@ -58,7 +62,7 @@ internal sealed interface KomgaRescanConfiguration {
 }
 
 /** Everything one scan needs. Deliberately has no reference to the intent row or to any state. */
-internal data class KomgaRescanRequest(
+data class KomgaRescanRequest(
     val scanUrl: String,
     /** sent as the API-key header; null when Komga is intentionally configured without one */
     val apiKey: String?,
@@ -72,7 +76,7 @@ internal data class KomgaRescanRequest(
  * The split is what lets a transient outage retry on its own while a wrong library id or a rejected
  * API key stops and stays visible instead of hammering Komga forever.
  */
-internal sealed interface KomgaRescanOutcome {
+sealed interface KomgaRescanOutcome {
     data object Success : KomgaRescanOutcome
 
     data class RetryableFailure(
@@ -85,7 +89,7 @@ internal sealed interface KomgaRescanOutcome {
 }
 
 /** The seam that isolates the Komga HTTP contract, so it can be adjusted after live verification. */
-internal fun interface KomgaRescanClient {
+fun interface KomgaRescanClient {
     suspend fun rescan(request: KomgaRescanRequest): KomgaRescanOutcome
 }
 
@@ -95,7 +99,7 @@ internal fun interface KomgaRescanClient {
  * A blank base URL, a blank library id or a base URL that is not an absolute http(s) URL with a host
  * is not configured: the caller must then never open a connection at all.
  */
-internal fun komgaRescanConfiguration(
+fun komgaRescanConfiguration(
     baseUrl: String,
     apiKey: String,
     libraryId: String,
@@ -270,7 +274,7 @@ internal fun classifyKomgaScanResponse(
  * unbounded body, and it is fully cancellation-aware: cancelling the worker cancels the in-flight
  * request instead of leaking it.
  */
-internal class DefaultKomgaRescanClient(
+class DefaultKomgaRescanClient(
     private val client: () -> OkHttpClient,
     private val timeoutSeconds: () -> Long,
 ) : KomgaRescanClient {
@@ -314,3 +318,21 @@ internal class DefaultKomgaRescanClient(
         const val MILLIS_PER_SECOND = 1_000L
     }
 }
+
+private suspend fun Call.await(): Response =
+    suspendCancellableCoroutine { continuation ->
+        continuation.invokeOnCancellation { cancel() }
+        enqueue(
+            object : Callback {
+                override fun onFailure(
+                    call: Call,
+                    e: IOException,
+                ) = continuation.resumeWithException(e)
+
+                override fun onResponse(
+                    call: Call,
+                    response: Response,
+                ) = continuation.resume(response) { _, unused, _ -> unused.close() }
+            },
+        )
+    }

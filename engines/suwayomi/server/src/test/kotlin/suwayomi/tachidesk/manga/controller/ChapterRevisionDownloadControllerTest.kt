@@ -22,7 +22,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import suwayomi.tachidesk.graphql.types.CbzMediaType
-import suwayomi.tachidesk.manga.impl.ChapterRevisionDeliveryResolution
 import suwayomi.tachidesk.server.settings.userConfig
 import suwayomi.tachidesk.server.settings.userSettings
 import suwayomi.tachidesk.server.settings.value
@@ -30,6 +29,7 @@ import suwayomi.tachidesk.server.user.ForbiddenException
 import suwayomi.tachidesk.server.user.UnauthorizedException
 import suwayomi.tachidesk.server.user.UserType
 import suwayomi.tachidesk.test.ApplicationTest
+import yominexus.core.ChapterRevisionDeliveryResolution
 import java.io.File
 import java.io.InputStream
 

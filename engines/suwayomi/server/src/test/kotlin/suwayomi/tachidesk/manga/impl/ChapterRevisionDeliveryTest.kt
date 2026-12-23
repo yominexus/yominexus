@@ -37,8 +37,16 @@ import yominexus.core.ChapterArchiveState
 import yominexus.core.ChapterRetentionState
 import yominexus.core.ChapterRevisionArchiveArtifacts
 import yominexus.core.ChapterRevisionDataClass
+import yominexus.core.ChapterRevisionDeliverability
+import yominexus.core.ChapterRevisionDeliveryResolution
+import yominexus.core.ChapterRevisionDeliveryResolver
 import yominexus.core.ChapterRevisionDisposition
 import yominexus.core.ChapterRevisionIntegrityState
+import yominexus.core.RcloneArchiveLinkCommand
+import yominexus.core.RcloneArchiveLinkGenerator
+import yominexus.core.chapterRevisionDeliverability
+import yominexus.core.deliverability
+import yominexus.core.signedArchiveLocation
 import java.io.File
 import java.security.MessageDigest
 import java.time.Instant
@@ -199,6 +207,7 @@ class ChapterRevisionDeliveryTest : ApplicationTest() {
             )
 
         return ChapterRevisionDeliveryResolver(
+            revisionOf = ChapterRevision::getRevision,
             archiveRoot = { archiveRoot },
             directDeliveryEnabled = { directEnabled },
             fallbackToLocal = { fallback },

@@ -19,9 +19,20 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import suwayomi.tachidesk.manga.model.dataclass.KomgaScanState
 import suwayomi.tachidesk.server.serverConfig
 import suwayomi.tachidesk.test.ApplicationTest
+import yominexus.core.ChapterPublicationEvent
+import yominexus.core.ChapterPublicationEventType
+import yominexus.core.ChapterRevisionPublishedPayload
+import yominexus.core.KOMGA_MAX_REASON_LENGTH
+import yominexus.core.KomgaRescanClient
+import yominexus.core.KomgaRescanConfiguration
+import yominexus.core.KomgaRescanOutcome
+import yominexus.core.KomgaRescanProcessor
+import yominexus.core.KomgaRescanPublicationListener
+import yominexus.core.KomgaScanState
+import yominexus.core.applyKomgaConfigurationChange
+import yominexus.core.komgaRescanConfiguration
 
 class KomgaRescanLoopTest : ApplicationTest() {
     private val validConfiguration =
@@ -71,6 +82,7 @@ class KomgaRescanLoopTest : ApplicationTest() {
         retryIntervalSeconds: Long = 300,
     ): KomgaRescanProcessor =
         KomgaRescanProcessor(
+            store = KomgaScanIntent,
             configuration = configuration,
             client = { KomgaRescanClient { client() } },
             debounceSeconds = { 0 },
@@ -84,6 +96,7 @@ class KomgaRescanLoopTest : ApplicationTest() {
             var notified = 0
             val listener =
                 KomgaRescanPublicationListener(
+                    store = KomgaScanIntent,
                     configuration = { validConfiguration },
                     debounceSeconds = { 15 },
                     now = { 100 },
@@ -115,6 +128,7 @@ class KomgaRescanLoopTest : ApplicationTest() {
     fun `the publication listener records nothing while Komga is unusable`() {
         val listener =
             KomgaRescanPublicationListener(
+                store = KomgaScanIntent,
                 configuration = { KomgaRescanConfiguration.Invalid("no Komga base URL is configured") },
                 debounceSeconds = { 15 },
                 now = { 100 },
@@ -249,7 +263,7 @@ class KomgaRescanLoopTest : ApplicationTest() {
     fun `a configuration change with no intent records an immediate scan`() {
         assertNull(KomgaScanIntent.current())
 
-        assertTrue(applyKomgaConfigurationChange { validConfiguration })
+        assertTrue(applyKomgaConfigurationChange(KomgaScanIntent) { validConfiguration })
 
         val intent = KomgaScanIntent.current()!!
         assertEquals(KomgaScanState.PENDING, intent.state)
@@ -264,7 +278,7 @@ class KomgaRescanLoopTest : ApplicationTest() {
         assertTrue(KomgaScanIntent.completeScan(runningGeneration = 1, now = 100, debounceSeconds = 0))
         assertEquals(KomgaScanState.COMPLETE, KomgaScanIntent.current()!!.state)
 
-        assertTrue(applyKomgaConfigurationChange { validConfiguration })
+        assertTrue(applyKomgaConfigurationChange(KomgaScanIntent) { validConfiguration })
 
         val intent = KomgaScanIntent.current()!!
         assertEquals(KomgaScanState.PENDING, intent.state, "a completed scan must be requested again")
@@ -276,7 +290,7 @@ class KomgaRescanLoopTest : ApplicationTest() {
         KomgaScanIntent.requestScan(now = 100, debounceSeconds = 0)
         KomgaScanIntent.claimDueScan(now = 100)
 
-        assertTrue(applyKomgaConfigurationChange { validConfiguration })
+        assertTrue(applyKomgaConfigurationChange(KomgaScanIntent) { validConfiguration })
 
         val intent = KomgaScanIntent.current()!!
         assertEquals(KomgaScanState.RUNNING, intent.state, "the in-flight scan is not cancelled")
@@ -287,7 +301,7 @@ class KomgaRescanLoopTest : ApplicationTest() {
 
     @Test
     fun `a configuration change to an unusable target records nothing`() {
-        assertFalse(applyKomgaConfigurationChange { KomgaRescanConfiguration.Invalid("no Komga base URL is configured") })
+        assertFalse(applyKomgaConfigurationChange(KomgaScanIntent) { KomgaRescanConfiguration.Invalid("no Komga base URL is configured") })
         assertNull(KomgaScanIntent.current(), "an unusable target must never record a scan")
     }
 }

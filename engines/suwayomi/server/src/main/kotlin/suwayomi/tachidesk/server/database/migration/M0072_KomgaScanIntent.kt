@@ -8,7 +8,7 @@ package suwayomi.tachidesk.server.database.migration
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import de.neonew.exposed.migrations.helpers.SQLMigration
-import suwayomi.tachidesk.manga.model.dataclass.KomgaScanState
+import yominexus.core.KomgaScanState
 
 // Adds the durable, coalesced Komga rescan intent. A published revision makes the configured Komga
 // library stale, but a burst of publications must still cause a single library scan, and the intent

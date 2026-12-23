@@ -16,8 +16,8 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import suwayomi.tachidesk.manga.model.dataclass.KomgaScanState
 import suwayomi.tachidesk.test.ApplicationTest
+import yominexus.core.KomgaScanState
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors

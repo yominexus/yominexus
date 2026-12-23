@@ -1,4 +1,4 @@
-package suwayomi.tachidesk.manga.impl
+package yominexus.core
 
 /*
  * Copyright (C) Contributors to the Suwayomi project
@@ -9,15 +9,52 @@ package suwayomi.tachidesk.manga.impl
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
-import okhttp3.OkHttpClient
-import suwayomi.tachidesk.manga.model.dataclass.KomgaScanIntentDataClass
-import suwayomi.tachidesk.server.serverConfig
-import yominexus.core.ChapterRevisionWorkerLoop
-import yominexus.core.saturatingEpochAdd
-import yominexus.core.waitMillisUntil
 import java.time.Instant
 
 private val logger = KotlinLogging.logger {}
+
+/** The single coalesced rescan request, kept by whoever owns the database. */
+interface KomgaScanStore {
+    /** Records that the library changed; it may be scanned once [debounceSeconds] have passed. */
+    fun requestScan(
+        now: Long = Instant.now().epochSecond,
+        debounceSeconds: Long,
+    ): KomgaScanIntentDataClass
+
+    fun requestImmediateScan(now: Long = Instant.now().epochSecond): KomgaScanIntentDataClass
+
+    fun claimDueScan(now: Long = Instant.now().epochSecond): KomgaScanIntentDataClass?
+
+    /** False when the library changed again during the scan, so another one is owed. */
+    fun completeScan(
+        runningGeneration: Long,
+        now: Long = Instant.now().epochSecond,
+        debounceSeconds: Long,
+    ): Boolean
+
+    fun failScan(
+        runningGeneration: Long,
+        error: String,
+        retryable: Boolean,
+        retryAt: Long,
+        now: Long = Instant.now().epochSecond,
+        debounceSeconds: Long,
+    ): Boolean
+
+    /** Returns a scan a shutdown interrupted to the queue. */
+    fun recoverInterruptedScan(
+        now: Long = Instant.now().epochSecond,
+        debounceSeconds: Long,
+    ): Int
+
+    fun releaseClaim(
+        runningGeneration: Long,
+        now: Long = Instant.now().epochSecond,
+    ): Boolean
+
+    /** Earliest instant a requested scan may run, or null without one. */
+    fun nextDueAt(now: Long = Instant.now().epochSecond): Long?
+}
 
 /**
  * The built-in publication listener that makes the configured Komga library stale.
@@ -26,7 +63,8 @@ private val logger = KotlinLogging.logger {}
  * the Komga worker, so publication latency never depends on Komga being reachable. While Komga is not
  * usable there is nothing to record: configuring it requests a scan of the whole library anyway.
  */
-internal class KomgaRescanPublicationListener(
+class KomgaRescanPublicationListener(
+    private val store: KomgaScanStore,
     private val configuration: () -> KomgaRescanConfiguration,
     private val debounceSeconds: () -> Long,
     private val now: () -> Long,
@@ -43,7 +81,7 @@ internal class KomgaRescanPublicationListener(
             }
 
             is KomgaRescanConfiguration.Valid -> {
-                KomgaScanIntent.requestScan(now = now(), debounceSeconds = debounceSeconds())
+                store.requestScan(now = now(), debounceSeconds = debounceSeconds())
                 logger.debug { "Komga rescan requested after $cause" }
                 onIntentRecorded()
             }
@@ -58,7 +96,8 @@ internal class KomgaRescanPublicationListener(
  * outcomes onto the durable intent. A scan is only attempted while Komga is usable, and the claim is
  * released on cancellation so a shutdown can never leave the intent claimed by nobody.
  */
-internal class KomgaRescanProcessor(
+class KomgaRescanProcessor(
+    private val store: KomgaScanStore,
     private val configuration: () -> KomgaRescanConfiguration,
     private val client: () -> KomgaRescanClient,
     private val debounceSeconds: () -> Long,
@@ -78,14 +117,14 @@ internal class KomgaRescanProcessor(
             return false
         }
 
-        val claimed = KomgaScanIntent.claimDueScan(now()) ?: return false
+        val claimed = store.claimDueScan(now()) ?: return false
         val runningGeneration = claimed.runningGeneration ?: return false
 
         val outcome =
             try {
                 client().rescan(target.request)
             } catch (e: CancellationException) {
-                KomgaScanIntent.releaseClaim(runningGeneration, now())
+                store.releaseClaim(runningGeneration, now())
                 throw e
             } catch (e: Exception) {
                 // A raw throwable must never be logged or persisted here: its message can carry the
@@ -110,7 +149,7 @@ internal class KomgaRescanProcessor(
     ) {
         when (outcome) {
             is KomgaRescanOutcome.Success -> {
-                val completed = KomgaScanIntent.completeScan(runningGeneration, now(), debounceSeconds())
+                val completed = store.completeScan(runningGeneration, now(), debounceSeconds())
                 if (!completed) {
                     logger.info { "The Komga library changed again while it was being scanned; another scan is queued" }
                 }
@@ -118,7 +157,7 @@ internal class KomgaRescanProcessor(
 
             is KomgaRescanOutcome.RetryableFailure -> {
                 logger.warn { "The Komga scan failed and will be retried: ${outcome.reason}" }
-                KomgaScanIntent.failScan(
+                store.failScan(
                     runningGeneration = runningGeneration,
                     error = outcome.reason,
                     retryable = true,
@@ -130,7 +169,7 @@ internal class KomgaRescanProcessor(
 
             is KomgaRescanOutcome.HardFailure -> {
                 logger.error { "The Komga scan failed until it is retried explicitly: ${outcome.reason}" }
-                KomgaScanIntent.failScan(
+                store.failScan(
                     runningGeneration = runningGeneration,
                     error = outcome.reason,
                     retryable = false,
@@ -154,14 +193,17 @@ internal class KomgaRescanProcessor(
  *
  * Returns true when a scan was requested.
  */
-internal fun applyKomgaConfigurationChange(configuration: () -> KomgaRescanConfiguration): Boolean {
+fun applyKomgaConfigurationChange(
+    store: KomgaScanStore,
+    configuration: () -> KomgaRescanConfiguration,
+): Boolean {
     if (configuration() !is KomgaRescanConfiguration.Valid) {
         return false
     }
 
     // requestImmediateScan is not debounced and revives a FAILED intent, so a configuration change
     // both scans now and is the way out of a failure that no retry would otherwise clear.
-    KomgaScanIntent.requestImmediateScan()
+    store.requestImmediateScan()
     return true
 }
 
@@ -172,7 +214,8 @@ internal fun applyKomgaConfigurationChange(configuration: () -> KomgaRescanConfi
  * sleep instead of polling when nothing is pending: a pending intent is either already due or carries
  * the persisted instant it becomes due.
  */
-internal class KomgaRescanLoop(
+class KomgaRescanLoop(
+    private val store: KomgaScanStore,
     private val processor: KomgaRescanProcessor,
     private val configuration: () -> KomgaRescanConfiguration,
     private val debounceSeconds: () -> Long,
@@ -181,7 +224,7 @@ internal class KomgaRescanLoop(
     private val worker =
         ChapterRevisionWorkerLoop(
             workerName = "Komga rescan",
-            beforeFirstDrain = { KomgaScanIntent.recoverInterruptedScan(now(), debounceSeconds()) },
+            beforeFirstDrain = { store.recoverInterruptedScan(now(), debounceSeconds()) },
             idleTimeoutMillis = { idleTimeoutMillis() },
             drainOnce = { processor.scanDue() },
         )
@@ -198,121 +241,12 @@ internal class KomgaRescanLoop(
             return null
         }
 
-        val dueAt = KomgaScanIntent.nextDueAt(now()) ?: return null
+        val dueAt = store.nextDueAt(now()) ?: return null
         return waitMillisUntil(dueAt, now(), MIN_WAIT_MILLIS)
     }
 
     private companion object {
         /** Bounded below so a due-but-unclaimable intent can never spin the loop. */
         const val MIN_WAIT_MILLIS = 1_000L
-    }
-}
-
-/**
- * The Komga integration's lifecycle and configuration boundary.
- *
- * The publication listener is registered before the publication worker starts, so no publication can
- * ever be delivered without its Komga intent being recorded. Registration is idempotent, and stopping
- * removes the listener again, which is what lets tests cycle the integration without leaking a
- * listener or a coroutine into the next test.
- */
-object KomgaRescanExecutor {
-    private val httpClient by lazy { OkHttpClient.Builder().build() }
-
-    private val loop by lazy {
-        KomgaRescanLoop(
-            processor =
-                KomgaRescanProcessor(
-                    configuration = { configuration() },
-                    client = { rescanClient() },
-                    debounceSeconds = { debounceSeconds() },
-                    retryIntervalSeconds = { serverConfig.komgaRescanRetrySeconds.value.toLong() },
-                ),
-            configuration = { configuration() },
-            debounceSeconds = { debounceSeconds() },
-        )
-    }
-
-    private fun rescanClient(): KomgaRescanClient =
-        DefaultKomgaRescanClient(
-            client = { httpClient },
-            timeoutSeconds = { serverConfig.komgaRequestTimeoutSeconds.value.toLong() },
-        )
-
-    private val publicationListener by lazy {
-        KomgaRescanPublicationListener(
-            configuration = { configuration() },
-            debounceSeconds = { debounceSeconds() },
-            now = { Instant.now().epochSecond },
-            onIntentRecorded = { notifyWorkAvailable() },
-        )
-    }
-
-    fun start() {
-        ChapterRevisionPublicationListenerRegistry.register(publicationListener)
-        loop.start()
-    }
-
-    fun stop() {
-        loop.stop()
-        ChapterRevisionPublicationListenerRegistry.unregister(publicationListener)
-    }
-
-    fun notifyWorkAvailable() = loop.notifyWorkAvailable()
-
-    /** The current, already validated Komga target. */
-    internal fun configuration(): KomgaRescanConfiguration =
-        komgaRescanConfiguration(
-            baseUrl = serverConfig.komgaBaseUrl.value,
-            apiKey = serverConfig.komgaApiKey.value,
-            libraryId = serverConfig.komgaLibraryId.value,
-        )
-
-    /** The quiet period a rescan waits for after the last publication. */
-    private fun debounceSeconds(): Long = serverConfig.komgaRescanDebounceSeconds.value.toLong()
-
-    /**
-     * Requests a rescan after downloaded files were added, moved or removed.
-     *
-     * Must be called after the transaction that changed the downloads: the worker reads the request on
-     * its own connection. A failure is only logged, because the download itself already succeeded.
-     */
-    fun downloadsChanged() {
-        try {
-            publicationListener.requestScan("a change to the downloads")
-        } catch (e: Exception) {
-            logger.warn(e) { "The Komga rescan for changed downloads could not be requested" }
-        }
-    }
-
-    /** Records an explicit scan request that runs as soon as possible. */
-    fun requestImmediateScan(): KomgaScanIntentDataClass {
-        val intent = KomgaScanIntent.requestImmediateScan()
-        notifyWorkAvailable()
-        return intent
-    }
-
-    /** Requeues a failed scan. Returns false when there was nothing to retry. */
-    fun retryFailedScan(): Boolean {
-        val retried = KomgaScanIntent.retryFailed()
-        if (retried) {
-            notifyWorkAvailable()
-        }
-        return retried
-    }
-
-    /**
-     * Called when the Komga configuration changed.
-     *
-     * A usable configuration records an immediate scan, so enabling Komga or pointing it somewhere new
-     * scans the already-published library even when no publication event is undelivered; a scan of the
-     * previous target that is still in flight is fenced by that request. A blank configuration records
-     * nothing and can never cause HTTP, but both workers are still woken so the status surface reflects
-     * reality and the undelivered publication events are retried as soon as Komga becomes usable.
-     */
-    fun configurationChanged() {
-        applyKomgaConfigurationChange { configuration() }
-        notifyWorkAvailable()
-        ChapterRevisionPublicationExecutor.notifyWorkAvailable()
     }
 }

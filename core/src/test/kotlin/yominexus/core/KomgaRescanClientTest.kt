@@ -1,4 +1,4 @@
-package suwayomi.tachidesk.manga.impl
+package yominexus.core
 
 /*
  * Copyright (C) Contributors to the Suwayomi project
@@ -12,9 +12,6 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import yominexus.core.epochSecondAfter
-import yominexus.core.saturatingEpochAdd
-import yominexus.core.waitMillisUntil
 
 class KomgaRescanClientTest {
     private fun configure(

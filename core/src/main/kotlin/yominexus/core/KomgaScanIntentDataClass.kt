@@ -1,4 +1,4 @@
-package suwayomi.tachidesk.manga.model.dataclass
+package yominexus.core
 
 /*
  * Copyright (C) Contributors to the Suwayomi project

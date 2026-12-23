@@ -1,11 +1,11 @@
-package suwayomi.tachidesk.manga.impl
+package yominexus.core
 
 /*
  * Copyright (C) Contributors to the Suwayomi project
  *
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
- * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+ * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
@@ -13,18 +13,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import yominexus.core.ArchiveRemoteCommandRunner
-import yominexus.core.ArchiveSignedUrlExpiry
-import yominexus.core.ChapterArchiveState
-import yominexus.core.ChapterRetentionState
-import yominexus.core.ChapterRevisionArchiveArtifacts
-import yominexus.core.ChapterRevisionDataClass
-import yominexus.core.ChapterRevisionDisposition
-import yominexus.core.ChapterRevisionIntegrityState
-import yominexus.core.ProcessArchiveRemoteCommandRunner
-import yominexus.core.requireSafeExecutable
-import yominexus.core.requireSafeRemoteSpec
-import yominexus.core.retentionPayloadGoneStates
 import java.io.File
 import java.time.Instant
 import kotlin.time.Duration
@@ -107,20 +95,6 @@ fun ChapterRevisionDataClass.deliverability(): ChapterRevisionDeliverability =
     )
 
 /**
- * The API address of one revision's archived CBZ.
- *
- * The address is this server's own route and never a location the bytes are kept at: a direct remote
- * location is a short-lived bearer credential for the payload, so it is only ever produced by the
- * request that follows this address, and never handed out as part of a URL that a client may store,
- * log or share.
- */
-object ChapterRevisionDeliveryRoutes {
-    private const val BASE = "/api/v1/archive/revisions"
-
-    fun downloadPath(revisionId: Int): String = "$BASE/$revisionId/download"
-}
-
-/**
  * What a request for one revision's archived CBZ resolved to.
  *
  * Failure is a value rather than a message on purpose: what is stored, where it is stored and why a
@@ -196,7 +170,7 @@ sealed interface ArchiveDirectLink {
  * expiry ignores `--expire` and returns a link that never expires, which is why what comes back out of
  * this command is verified by [ArchiveSignedUrlExpiry] before it is ever handed to a client.
  */
-internal object RcloneArchiveLinkCommand {
+object RcloneArchiveLinkCommand {
     fun build(
         executable: String,
         remoteRoot: String,
@@ -232,7 +206,7 @@ private const val MAX_SIGNED_LOCATION_LENGTH = 8192
  * first two because they are not the remote's own address, the last because a client that does not
  * encode it would truncate the signed query it belongs to.
  */
-internal fun signedArchiveLocation(output: String): String? {
+fun signedArchiveLocation(output: String): String? {
     val candidate = output.trim()
     if (candidate.isEmpty() || candidate.length > MAX_SIGNED_LOCATION_LENGTH) return null
     if (candidate.any { it.isWhitespace() || it.isISOControl() }) return null
@@ -361,7 +335,7 @@ class ChapterRevisionDeliveryResolver(
     private val directDeliveryEnabled: () -> Boolean,
     private val fallbackToLocal: () -> Boolean,
     private val linker: RcloneArchiveLinkGenerator,
-    private val revisionOf: (Int) -> ChapterRevisionDataClass? = ChapterRevision::getRevision,
+    private val revisionOf: (Int) -> ChapterRevisionDataClass?,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     suspend fun resolve(

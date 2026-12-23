@@ -1,4 +1,4 @@
-package suwayomi.tachidesk.manga.impl
+package yominexus.core
 
 /*
  * Copyright (C) Contributors to the Suwayomi project
@@ -9,15 +9,6 @@ package suwayomi.tachidesk.manga.impl
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
-import suwayomi.tachidesk.manga.impl.util.storage.ImageUtil
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionComparisonDataClass
-import yominexus.core.ChapterRevisionArchiveArtifacts
-import yominexus.core.ChapterRevisionDataClass
-import yominexus.core.ChapterRevisionPageAccessException
-import yominexus.core.ChapterRevisionPageImages
-import yominexus.core.ChapterRevisionStaging
-import yominexus.core.ChapterRevisionThumbnailSide
-import yominexus.core.ChapterRevisionThumbnails
 import java.io.Closeable
 import java.io.File
 import java.io.IOException
@@ -62,33 +53,6 @@ sealed interface ChapterRevisionMediaResolution {
 }
 
 /**
- * The API addresses of a comparison preview.
- *
- * The controller that serves them and the GraphQL layer that hands them out both build them here, so a
- * URL a client is given is always a URL that is actually routed. Nothing else about an object is part
- * of its address: not a file name, not a candidate key, not a digest.
- *
- * Every address is an API-absolute path - it begins with the `/api/v1` prefix and names a route on this
- * server - and never a full URL, because only the client knows the host and scheme it reached the server
- * through.
- */
-object ChapterRevisionComparisonMediaRoutes {
-    private const val BASE = "/api/v1/archive/revisions"
-
-    fun thumbnailUrl(
-        revisionId: Int,
-        ordinal: Int,
-        side: ChapterRevisionThumbnailSide,
-    ): String = "$BASE/$revisionId/comparison/$ordinal/${side.name.lowercase()}/thumbnail"
-
-    fun pageUrl(
-        revisionId: Int,
-        ordinal: Int,
-        side: ChapterRevisionThumbnailSide,
-    ): String = "$BASE/$revisionId/comparison/$ordinal/${side.name.lowercase()}/page"
-}
-
-/**
  * Serves the previews of one aligned row: the thumbnails the comparison rendered, and the full pages
  * either side of it.
  *
@@ -105,6 +69,8 @@ object ChapterRevisionComparisonMediaRoutes {
  * derived from those exact bytes.
  */
 class ChapterRevisionComparisonMediaResolver(
+    private val store: ChapterComparisonStore,
+    private val loadRevision: (Int) -> ChapterRevisionDataClass?,
     private val stagingRoot: () -> File,
     private val archiveRoot: () -> File,
 ) {
@@ -117,14 +83,14 @@ class ChapterRevisionComparisonMediaResolver(
     ): ChapterRevisionMediaResolution {
         // the comparison has to exist and be this revision's own, so a row of another revision can never
         // be addressed through this one
-        if (ChapterRevisionComparisonStore.getComparison(revisionId) == null) {
+        if (store.getComparison(revisionId) == null) {
             return missing(revisionId, ordinal, side)
         }
         // whichever side a thumbnail shows, it was rendered inside the analysis attempt of the revision
         // the comparison describes - both sides of a row are rendered from that one attempt - so that is
         // the revision its location is keyed by, and not the revision the other side of the row belongs to
-        val revision = ChapterRevision.getRevision(revisionId) ?: return missing(revisionId, ordinal, side)
-        val row = ChapterRevisionComparisonStore.getPage(revisionId, ordinal) ?: return missing(revisionId, ordinal, side)
+        val revision = loadRevision(revisionId) ?: return missing(revisionId, ordinal, side)
+        val row = store.getPage(revisionId, ordinal) ?: return missing(revisionId, ordinal, side)
 
         val stored =
             when (side) {
@@ -157,8 +123,8 @@ class ChapterRevisionComparisonMediaResolver(
             return corrupt(revisionId, ordinal, side, null)
         }
 
-        val contentType = detectImageType { file.inputStream() } ?: return corrupt(revisionId, ordinal, side, null)
-        if (contentType != ImageUtil.ImageType.JPEG) {
+        val contentType = PageImageType.of(file) ?: return corrupt(revisionId, ordinal, side, null)
+        if (contentType != PageImageType.JPEG) {
             // the thumbnail writer only ever produces JPEG, so anything else under that name is not the
             // preview that was recorded
             return corrupt(revisionId, ordinal, side, null)
@@ -174,9 +140,9 @@ class ChapterRevisionComparisonMediaResolver(
         ordinal: Int,
         side: ChapterRevisionThumbnailSide,
     ): ChapterRevisionMediaResolution {
-        val comparison = ChapterRevisionComparisonStore.getComparison(revisionId) ?: return missing(revisionId, ordinal, side)
+        val comparison = store.getComparison(revisionId) ?: return missing(revisionId, ordinal, side)
         val revision = sideRevision(comparison, revisionId, side) ?: return missing(revisionId, ordinal, side)
-        val row = ChapterRevisionComparisonStore.getPage(revisionId, ordinal) ?: return missing(revisionId, ordinal, side)
+        val row = store.getPage(revisionId, ordinal) ?: return missing(revisionId, ordinal, side)
 
         val pageIndex =
             when (side) {
@@ -219,7 +185,7 @@ class ChapterRevisionComparisonMediaResolver(
                         return corrupt(revisionId, ordinal, side, null)
                     }
                     val contentType =
-                        detectImageType { page.inputStream() }
+                        PageImageType.of(page)
                             ?: return corrupt(revisionId, ordinal, side, null)
                     return ChapterRevisionMediaResolution.Served(
                         ChapterRevisionComparisonMedia(contentType.mime, page.length(), page.inputStream()),
@@ -318,10 +284,10 @@ class ChapterRevisionComparisonMediaResolver(
         side: ChapterRevisionThumbnailSide,
     ): ChapterRevisionDataClass? =
         when (side) {
-            ChapterRevisionThumbnailSide.CANDIDATE -> ChapterRevision.getRevision(revisionId)
+            ChapterRevisionThumbnailSide.CANDIDATE -> loadRevision(revisionId)
 
             // a baseline that was removed afterwards leaves the comparison readable but has no pages
-            ChapterRevisionThumbnailSide.BASELINE -> comparison.baselineRevisionId?.let { ChapterRevision.getRevision(it) }
+            ChapterRevisionThumbnailSide.BASELINE -> comparison.baselineRevisionId?.let { loadRevision(it) }
         }
 
     /**
@@ -364,18 +330,15 @@ class ChapterRevisionComparisonMediaResolver(
         return canonical.takeIf { it == storedRelativePath }
     }
 
-    /** The media type of an image, or null when the leading bytes are not an allowed image type. */
-    private fun detectImageType(openStream: () -> InputStream): ImageUtil.ImageType? = ImageUtil.findImageType(openStream)
-
     /**
      * The media type of an already open stream, rewound afterwards.
      *
      * The caller passes a buffered stream, so the inspection is a peek rather than a read: nothing is
      * consumed and the response still starts at the first byte of the page.
      */
-    private fun detectImageType(stream: InputStream): ImageUtil.ImageType? =
+    private fun detectImageType(stream: InputStream): PageImageType? =
         try {
-            ImageUtil.findImageType(stream)
+            PageImageType.of(stream)
         } catch (e: Exception) {
             logger.debug { "A comparison page could not be inspected (${e::class.java.simpleName})" }
             null

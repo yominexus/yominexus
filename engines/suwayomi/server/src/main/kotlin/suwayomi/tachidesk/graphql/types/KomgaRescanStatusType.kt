@@ -7,9 +7,9 @@ package suwayomi.tachidesk.graphql.types
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-import suwayomi.tachidesk.manga.impl.KomgaRescanConfiguration
-import suwayomi.tachidesk.manga.model.dataclass.KomgaScanIntentDataClass
-import suwayomi.tachidesk.manga.model.dataclass.KomgaScanState
+import yominexus.core.KomgaRescanConfiguration
+import yominexus.core.KomgaScanIntentDataClass
+import yominexus.core.KomgaScanState
 
 /**
  * The Komga rescan status of the configured library.

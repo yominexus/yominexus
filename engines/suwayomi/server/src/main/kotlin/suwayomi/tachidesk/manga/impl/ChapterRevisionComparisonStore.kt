@@ -21,14 +21,14 @@ import org.jetbrains.exposed.v1.jdbc.insertAndGetId
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionComparisonDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionComparisonPageDataClass
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionComparisonPageTable
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionComparisonTable
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionTable
 import suwayomi.tachidesk.manga.model.table.toDataClass
 import yominexus.core.ChapterArchiveState
 import yominexus.core.ChapterComparisonStore
+import yominexus.core.ChapterRevisionComparisonDataClass
+import yominexus.core.ChapterRevisionComparisonPageDataClass
 import yominexus.core.ChapterRevisionComparisonPageRecord
 import yominexus.core.ChapterRevisionComparisonState
 import yominexus.core.ChapterRevisionComparisonSummary
@@ -258,7 +258,7 @@ object ChapterRevisionComparisonStore : ChapterComparisonStore {
             (ChapterRevisionTable.archiveState eq ChapterArchiveState.NOT_COMMITTED.name)
 
     /** The stored summary of one revision, or null when it was never analysed. */
-    fun getComparison(revisionId: Int): ChapterRevisionComparisonDataClass? =
+    override fun getComparison(revisionId: Int): ChapterRevisionComparisonDataClass? =
         transaction {
             ChapterRevisionComparisonTable
                 .selectAll()
@@ -283,7 +283,7 @@ object ChapterRevisionComparisonStore : ChapterComparisonStore {
      * Addressing a row by its revision is what authorises it: a row belongs to the candidate it was
      * stored under, so asking with a different revision can never reach another one's alignment.
      */
-    fun getPage(
+    override fun getPage(
         revisionId: Int,
         ordinal: Int,
     ): ChapterRevisionComparisonPageDataClass? =

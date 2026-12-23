@@ -132,6 +132,14 @@ interface ChapterComparisonStore {
         retryIntervalSeconds: Long,
         now: Long = Instant.now().epochSecond,
     ): ChapterRevisionVisualCommit
+
+    fun getComparison(revisionId: Int): ChapterRevisionComparisonDataClass?
+
+    /** One aligned row of a comparison. */
+    fun getPage(
+        revisionId: Int,
+        ordinal: Int,
+    ): ChapterRevisionComparisonPageDataClass?
 }
 
 /**

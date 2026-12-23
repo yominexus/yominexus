@@ -44,9 +44,9 @@ Done:
 
 - Chapter pages come from a `ChapterSource`. `SuwayomiChapterSource` implements it with the installed extensions.
 - Staging, validation, page analysis, thumbnails, the archive format and the rclone checks are in `core`.
-- The workers that download, archive, verify, publish and prune chapters are in `core`, and so are page comparison, sweeps and integrity audits. They reach the database through store interfaces such as `ChapterRevisionStore`, `ChapterComparisonStore`, `ChapterSweepStore` and `ChapterIntegrityAuditStore`, which the server implements next to its tables. The `*Executor` objects in the server only connect them to the settings and folders.
+- The workers that download, archive, verify, publish and prune chapters are in `core`, and so are page comparison, sweeps, integrity audits, delivery and Komga rescans. They reach the database through store interfaces such as `ChapterRevisionStore`, `ChapterComparisonStore`, `ChapterSweepStore`, `ChapterIntegrityAuditStore` and `KomgaScanStore`, which the server implements next to its tables. The `*Executor` objects in the server only connect them to the settings and folders.
 
-Still in the server: the revision, sweep and audit tables with their decisions, comparison pages, delivery and Komga. They share tables, settings and the application folders with Suwayomi, so each needs its own boundary first.
+Still in the server: the revision, sweep and audit tables with the decisions made on them, bootstrap from a Mihon backup, canonical works, and the GraphQL and HTTP routes. They share tables and settings with Suwayomi, so they move with the database in step 4.
 
 ## 3. Suwayomi gRPC adapter
 

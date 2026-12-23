@@ -15,21 +15,21 @@ import suwayomi.tachidesk.graphql.server.primitives.Edge
 import suwayomi.tachidesk.graphql.server.primitives.Node
 import suwayomi.tachidesk.graphql.server.primitives.NodeList
 import suwayomi.tachidesk.graphql.server.primitives.PageInfo
-import suwayomi.tachidesk.manga.impl.ChapterRevisionDeliverability
 import suwayomi.tachidesk.manga.impl.ChapterRevisionDeliveryRoutes
-import suwayomi.tachidesk.manga.impl.chapterRevisionDeliverability
 import suwayomi.tachidesk.manga.model.table.ChapterRevisionTable
 import yominexus.core.ChapterAcquisitionState
 import yominexus.core.ChapterArchiveState
 import yominexus.core.ChapterPublicationState
 import yominexus.core.ChapterRetentionState
 import yominexus.core.ChapterRevisionDataClass
+import yominexus.core.ChapterRevisionDeliverability
 import yominexus.core.ChapterRevisionDiscoveryReason
 import yominexus.core.ChapterRevisionDisposition
 import yominexus.core.ChapterRevisionIntegrityState
 import yominexus.core.ChapterRevisionMetadataField
 import yominexus.core.ChapterRevisionSignalConfidence
 import yominexus.core.ChapterVisualAnalysisState
+import yominexus.core.chapterRevisionDeliverability
 import java.util.concurrent.CompletableFuture
 
 /**

@@ -9,7 +9,6 @@ package suwayomi.tachidesk.manga.impl
 
 import io.github.oshai.kotlinlogging.KotlinLogging
 import kotlinx.coroutines.CancellationException
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
@@ -22,80 +21,14 @@ import org.jetbrains.exposed.v1.jdbc.update
 import suwayomi.tachidesk.manga.model.dataclass.ChapterPublicationEventDataClass
 import suwayomi.tachidesk.manga.model.table.ChapterPublicationEventTable
 import suwayomi.tachidesk.manga.model.table.toDataClass
+import yominexus.core.ChapterPublicationEvent
+import yominexus.core.ChapterPublicationEventType
 import yominexus.core.ChapterPublicationEvents
 import yominexus.core.ChapterRevisionDataClass
-import java.util.concurrent.CopyOnWriteArrayList
+import yominexus.core.ChapterRevisionPublicationListenerRegistry
+import yominexus.core.ChapterRevisionPublishedPayload
 
 private val logger = KotlinLogging.logger {}
-
-/** Kinds of post-publication event. Only one exists so far, so consumers can switch exhaustively. */
-enum class ChapterPublicationEventType {
-    CHAPTER_REVISION_PUBLISHED,
-}
-
-/**
- * What a published revision looks like to a consumer.
- *
- * The identity fields are the durable ones - the chapter identity key and the record ids - while the
- * display fields are carried along purely as convenience for a reader-facing library. A consumer must
- * not treat the mutable display fields as identity.
- */
-@Serializable
-data class ChapterRevisionPublishedPayload(
-    val schemaVersion: Int,
-    val revisionId: Int,
-    val chapterKey: String,
-    val candidateKey: String,
-    val mangaId: Int,
-    val chapterId: Int?,
-    val sourceId: Long?,
-    val sourceMangaUrl: String?,
-    val sourceChapterUrl: String,
-    val chapterNumber: Float,
-    val chapterTitle: String,
-    val scanlator: String?,
-    val activeCbzPath: String,
-    val activeCbzHash: String,
-    val activeCbzSize: Long,
-    /** the active copy this publication replaced, when there was one */
-    val replacedActiveCbzPath: String?,
-    val publishedAt: Long,
-)
-
-/** One durable post-publication event, as handed to listeners. */
-data class ChapterPublicationEvent(
-    val id: Int,
-    val type: ChapterPublicationEventType,
-    val occurredAt: Long,
-    val payload: ChapterRevisionPublishedPayload,
-)
-
-/**
- * A consumer of post-publication events, for example a library layer that has to rescan.
- *
- * Delivery is at-least-once and only ever happens after the publication transaction committed, so a
- * listener must be idempotent: it can see the same event twice. A listener that throws fails only its
- * own delivery attempt; the publication itself stays committed, and the event stays undelivered so it
- * is retried instead of being lost.
- */
-fun interface ChapterRevisionPublicationListener {
-    suspend fun onPublished(event: ChapterPublicationEvent)
-}
-
-/** Registered [ChapterRevisionPublicationListener]s. Deliberately provider agnostic. */
-object ChapterRevisionPublicationListenerRegistry {
-    private val listeners = CopyOnWriteArrayList<ChapterRevisionPublicationListener>()
-
-    fun register(listener: ChapterRevisionPublicationListener) {
-        listeners.addIfAbsent(listener)
-    }
-
-    fun unregister(listener: ChapterRevisionPublicationListener) {
-        listeners.remove(listener)
-    }
-
-    internal fun snapshot(): List<ChapterRevisionPublicationListener> = listeners.toList()
-}
 
 /**
  * Durable post-publication outbox.

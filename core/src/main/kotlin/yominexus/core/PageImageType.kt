@@ -1,6 +1,7 @@
 package yominexus.core
 
 import java.io.File
+import java.io.InputStream
 
 /** Image formats a page may have, recognized by the first bytes of the file. */
 internal enum class PageImageType(
@@ -16,6 +17,8 @@ internal enum class PageImageType(
     JXL("jxl", Signature("\u00FF\n"), Signature("\u0000\u0000\u0000\u000CJXL \r\n\u0087\n")),
     ;
 
+    val mime: String get() = if (this == JPEG) "image/jpeg" else "image/$extension"
+
     class Signature(
         text: String,
         private val offset: Int = 0,
@@ -30,7 +33,15 @@ internal enum class PageImageType(
 
         fun of(file: File): PageImageType? {
             val header = file.inputStream().use { it.readNBytes(HEADER_SIZE) }
-            return entries.firstOrNull { type -> type.signatures.any { it.matches(header) } }
+            return of(header)
         }
+
+        /** Peeks at the start of [stream], which has to support marks, and rewinds it. */
+        fun of(stream: InputStream): PageImageType? {
+            stream.mark(HEADER_SIZE)
+            return of(stream.readNBytes(HEADER_SIZE)).also { stream.reset() }
+        }
+
+        private fun of(header: ByteArray): PageImageType? = entries.firstOrNull { type -> type.signatures.any { it.matches(header) } }
     }
 }

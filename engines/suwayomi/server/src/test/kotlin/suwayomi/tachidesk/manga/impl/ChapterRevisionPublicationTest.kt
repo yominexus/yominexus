@@ -45,6 +45,8 @@ import yominexus.core.ChapterRevisionArtifactDigest
 import yominexus.core.ChapterRevisionCbz
 import yominexus.core.ChapterRevisionDisposition
 import yominexus.core.ChapterRevisionLibrary
+import yominexus.core.ChapterRevisionPublicationListener
+import yominexus.core.ChapterRevisionPublicationListenerRegistry
 import yominexus.core.ChapterRevisionPublicationLoop
 import yominexus.core.ChapterRevisionPublicationProcessor
 import yominexus.core.ChapterRevisionReviewAction

@@ -9,8 +9,8 @@ package suwayomi.tachidesk.manga.model.table
 
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.Table
-import suwayomi.tachidesk.manga.model.dataclass.KomgaScanIntentDataClass
-import suwayomi.tachidesk.manga.model.dataclass.KomgaScanState
+import yominexus.core.KomgaScanIntentDataClass
+import yominexus.core.KomgaScanState
 
 /**
  * The single coalesced Komga rescan intent.

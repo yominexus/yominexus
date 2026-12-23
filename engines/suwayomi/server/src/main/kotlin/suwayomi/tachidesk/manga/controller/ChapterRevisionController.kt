@@ -13,11 +13,8 @@ import io.javalin.http.Context
 import io.javalin.http.HandlerType
 import io.javalin.http.HttpStatus
 import io.javalin.http.NotFoundResponse
-import suwayomi.tachidesk.manga.impl.ChapterRevisionComparisonMediaResolver
-import suwayomi.tachidesk.manga.impl.ChapterRevisionDeliveryResolution
-import suwayomi.tachidesk.manga.impl.ChapterRevisionDeliveryResolver
-import suwayomi.tachidesk.manga.impl.ChapterRevisionMediaResolution
-import suwayomi.tachidesk.manga.impl.RcloneArchiveLinkGenerator
+import suwayomi.tachidesk.manga.impl.ChapterRevision
+import suwayomi.tachidesk.manga.impl.ChapterRevisionComparisonStore
 import suwayomi.tachidesk.server.ApplicationDirs
 import suwayomi.tachidesk.server.JavalinSetup.Attribute
 import suwayomi.tachidesk.server.JavalinSetup.future
@@ -31,7 +28,12 @@ import suwayomi.tachidesk.server.util.handler
 import suwayomi.tachidesk.server.util.pathParam
 import suwayomi.tachidesk.server.util.withOperation
 import uy.kohesive.injekt.injectLazy
+import yominexus.core.ChapterRevisionComparisonMediaResolver
+import yominexus.core.ChapterRevisionDeliveryResolution
+import yominexus.core.ChapterRevisionDeliveryResolver
+import yominexus.core.ChapterRevisionMediaResolution
 import yominexus.core.ChapterRevisionThumbnailSide
+import yominexus.core.RcloneArchiveLinkGenerator
 import java.io.File
 import kotlin.time.Duration.Companion.seconds
 
@@ -47,6 +49,8 @@ object ChapterRevisionController {
 
     private val media by lazy {
         ChapterRevisionComparisonMediaResolver(
+            store = ChapterRevisionComparisonStore,
+            loadRevision = ChapterRevision::getRevision,
             stagingRoot = { File(applicationDirs.archiveStagingRoot) },
             archiveRoot = { File(applicationDirs.archiveRoot) },
         )
@@ -58,6 +62,7 @@ object ChapterRevisionController {
      */
     private val delivery by lazy {
         ChapterRevisionDeliveryResolver(
+            revisionOf = ChapterRevision::getRevision,
             archiveRoot = { File(applicationDirs.archiveRoot) },
             directDeliveryEnabled = { serverConfig.archiveDirectDeliveryEnabled.value },
             fallbackToLocal = { serverConfig.archiveDirectDeliveryFallbackToLocal.value },

@@ -10,8 +10,8 @@ package suwayomi.tachidesk.manga.model.table
 import org.jetbrains.exposed.v1.core.ReferenceOption
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.dao.id.IntIdTable
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionComparisonDataClass
-import suwayomi.tachidesk.manga.model.dataclass.ChapterRevisionComparisonPageDataClass
+import yominexus.core.ChapterRevisionComparisonDataClass
+import yominexus.core.ChapterRevisionComparisonPageDataClass
 import yominexus.core.ChapterRevisionPageAlignmentState
 
 /**
