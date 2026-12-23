@@ -93,6 +93,8 @@ services:
       - ARCHIVE_STAGING_PATH=/home/suwayomi/.local/share/Tachidesk/staging
       - ARCHIVE_RCLONE_REMOTE=${RCLONE_REMOTE:-}
       - ARCHIVE_RCLONE_EXECUTABLE=rclone
+      # Save downloads as CBZ files, which library servers such as Komga can open.
+      - DOWNLOAD_AS_CBZ=true
       # The same rclone.conf the sidecar uses, so direct `rclone lsjson` / `rclone link`
       # verification runs against the remote instead of the FUSE mount.
       - RCLONE_CONFIG=/run/secrets/rclone.conf

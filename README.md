@@ -42,6 +42,7 @@ YomiNexus takes over an existing Suwayomi-Server with its library, reading progr
 
 ## Documentation
 
+- [Reading with Komga](docs/komga.md) shows archived and downloaded series in Komga.
 - [Container settings](deployment/docker/README.md) lists the environment variables.
 - [Full deployment](deployment/stack/docs/DEPLOY.md) covers object storage, Prowl and per-site proxies.
 - [How archiving works](engines/suwayomi/docs/Personal-Manga-Archival-and-Update-System.md) explains the design in depth.
