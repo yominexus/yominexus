@@ -457,6 +457,16 @@ object Chapter {
         if (createdRevisionCandidates) {
             ChapterRevisionAcquisitionExecutor.notifyWorkAvailable()
         }
+        // a changed name moves the downloaded file with it
+        val downloadedBefore = chaptersInDb.filter { it.downloaded }.associateBy { it.id }
+        val downloadsMoved =
+            chaptersIdsToDelete.any { it in downloadedBefore } ||
+                chaptersToUpdate.any { chapter ->
+                    downloadedBefore[chapter.id]?.let { it.name != chapter.name || it.scanlator != chapter.scanlator } ?: false
+                }
+        if (downloadsMoved) {
+            KomgaRescanExecutor.downloadsChanged()
+        }
         // YN <--
         val tombstoneKey = { chapterUrl: String ->
             chapterTombstoneKey(mangaEntry[MangaTable.sourceReference], mangaEntry[MangaTable.url], chapterUrl)
@@ -971,6 +981,9 @@ object Chapter {
         // Stop any in-progress shared download that no user wants anymore
         if (chapterIdsWithoutRequest.isNotEmpty()) {
             DownloadManager.dequeue(chapterIdsWithoutRequest)
+            // YN -->
+            KomgaRescanExecutor.downloadsChanged()
+            // YN <--
         }
     }
 

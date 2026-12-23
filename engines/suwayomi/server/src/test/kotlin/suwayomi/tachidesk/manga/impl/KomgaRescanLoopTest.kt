@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import suwayomi.tachidesk.manga.model.dataclass.KomgaScanState
+import suwayomi.tachidesk.server.serverConfig
 import suwayomi.tachidesk.test.ApplicationTest
 
 class KomgaRescanLoopTest : ApplicationTest() {
@@ -96,6 +97,19 @@ class KomgaRescanLoopTest : ApplicationTest() {
             assertEquals(115L, intent.notBeforeAt, "the intent carries the quiet period, not a request")
             assertEquals(1, notified, "the worker is woken so it does not wait for an external stimulus")
         }
+
+    @Test
+    fun `changed downloads ask the configured Komga for a rescan`() {
+        serverConfig.komgaBaseUrl.value = "http://127.0.0.1:9"
+        serverConfig.komgaLibraryId.value = "lib-1"
+        try {
+            KomgaRescanExecutor.downloadsChanged()
+            assertEquals(KomgaScanState.PENDING, KomgaScanIntent.current()!!.state)
+        } finally {
+            serverConfig.komgaBaseUrl.value = ""
+            serverConfig.komgaLibraryId.value = ""
+        }
+    }
 
     @Test
     fun `the publication listener records nothing while Komga is unusable`() {

@@ -196,6 +196,9 @@ object Manga {
         source: Source,
         sManga: SManga,
     ): SManga {
+        // YN -->
+        var downloadsMoved = false
+        // YN <--
         suspendTransaction {
             val mangaId = mangaEntry[MangaTable.id].value
             val currentTitle = mangaEntry[MangaTable.title]
@@ -210,6 +213,9 @@ object Manga {
             val canUpdateTitle =
                 hasChangedTitle &&
                     updateMangaDownloadDir(mangaId, currentTitle, source.toString(), remoteTitle)
+            // YN -->
+            downloadsMoved = canUpdateTitle
+            // YN <--
 
             MangaTable.update({ MangaTable.id eq mangaEntry[MangaTable.id] }) {
                 if (canUpdateTitle) {
@@ -252,6 +258,12 @@ object Manga {
                 it[MangaTable.memo] = sManga.memo
             }
         }
+
+        // YN -->
+        if (downloadsMoved) {
+            KomgaRescanExecutor.downloadsChanged()
+        }
+        // YN <--
 
         return sManga
     }

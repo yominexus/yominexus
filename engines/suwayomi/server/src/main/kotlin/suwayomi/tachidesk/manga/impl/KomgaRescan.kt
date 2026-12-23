@@ -33,6 +33,10 @@ internal class KomgaRescanPublicationListener(
     private val onIntentRecorded: () -> Unit,
 ) : ChapterRevisionPublicationListener {
     override suspend fun onPublished(event: ChapterPublicationEvent) {
+        requestScan("publishing chapter ${event.payload.chapterKey}")
+    }
+
+    fun requestScan(cause: String) {
         when (val target = configuration()) {
             is KomgaRescanConfiguration.Invalid -> {
                 logger.debug { "No Komga rescan requested: ${target.reason}" }
@@ -40,7 +44,7 @@ internal class KomgaRescanPublicationListener(
 
             is KomgaRescanConfiguration.Valid -> {
                 KomgaScanIntent.requestScan(now = now(), debounceSeconds = debounceSeconds())
-                logger.debug { "Komga rescan requested after publishing chapter ${event.payload.chapterKey}" }
+                logger.debug { "Komga rescan requested after $cause" }
                 onIntentRecorded()
             }
         }
@@ -266,6 +270,20 @@ object KomgaRescanExecutor {
 
     /** The quiet period a rescan waits for after the last publication. */
     private fun debounceSeconds(): Long = serverConfig.komgaRescanDebounceSeconds.value.toLong()
+
+    /**
+     * Requests a rescan after downloaded files were added, moved or removed.
+     *
+     * Must be called after the transaction that changed the downloads: the worker reads the request on
+     * its own connection. A failure is only logged, because the download itself already succeeded.
+     */
+    fun downloadsChanged() {
+        try {
+            publicationListener.requestScan("a change to the downloads")
+        } catch (e: Exception) {
+            logger.warn(e) { "The Komga rescan for changed downloads could not be requested" }
+        }
+    }
 
     /** Records an explicit scan request that runs as soon as possible. */
     fun requestImmediateScan(): KomgaScanIntentDataClass {
